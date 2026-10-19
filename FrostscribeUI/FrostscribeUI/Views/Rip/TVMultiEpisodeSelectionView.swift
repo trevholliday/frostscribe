@@ -51,11 +51,11 @@ struct TVMultiEpisodeSelectionView: View {
                     .foregroundStyle(.secondary)
                 }
 
-                Stepper("S\(String(format: "%02d", season))", value: $season, in: 1...99)
+                Stepper("S\(String(format: "%02d", season))", value: $season, in: 0...99)
                     .fixedSize()
                     .font(.system(size: 15, design: .monospaced))
 
-                Stepper("from E\(String(format: "%02d", startEpisode))", value: $startEpisode, in: 1...999)
+                Stepper("from E\(String(format: "%02d", startEpisode))", value: $startEpisode, in: 0...999)
                     .fixedSize()
                     .font(.system(size: 15, design: .monospaced))
 

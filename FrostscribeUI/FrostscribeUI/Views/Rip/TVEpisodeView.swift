@@ -38,9 +38,9 @@ struct TVEpisodeView: View {
                 .foregroundStyle(.secondary)
 
             VStack(spacing: FrostTheme.paddingM) {
-                Stepper("Season \(season)", value: $season, in: 1...99)
+                Stepper("Season \(season)", value: $season, in: 0...99)
                     .padding(.horizontal, FrostTheme.paddingL)
-                Stepper("Episode \(episode)", value: $episode, in: 1...999)
+                Stepper("Episode \(episode)", value: $episode, in: 0...999)
                     .padding(.horizontal, FrostTheme.paddingL)
             }
             .padding(.vertical, FrostTheme.paddingM)

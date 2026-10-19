@@ -41,6 +41,33 @@ struct PathBuilderTests {
         #expect(path.hasSuffix("Breaking Bad (2008) - S01E01.mkv"))
     }
 
+    @Test func episodePathJellyfinSpecialsAndEpisodeZero() {
+        let url = PathBuilder.episodePath(
+            show: "Firefly", year: "2002", season: 0, episode: 0,
+            baseDir: base, mediaServer: .jellyfin
+        )
+        #expect(url.path.contains("Season 00"))
+        #expect(url.path.hasSuffix("Firefly (2002) - S00E00.mkv"))
+    }
+
+    @Test func episodePathPlexSpecialsAndEpisodeZero() {
+        let url = PathBuilder.episodePath(
+            show: "Firefly", year: "2002", season: 0, episode: 0,
+            baseDir: base, mediaServer: .plex
+        )
+        #expect(url.path.contains("Season 00"))
+        #expect(url.path.hasSuffix("S00E00.mkv"))
+    }
+
+    @Test func episodePathKodiSpecialsAndEpisodeZero() {
+        let url = PathBuilder.episodePath(
+            show: "Firefly", year: "2002", season: 0, episode: 0,
+            baseDir: base, mediaServer: .kodi
+        )
+        #expect(url.path.contains("Season00"))
+        #expect(url.path.hasSuffix("Firefly S00E00.mkv"))
+    }
+
     @Test func episodePathJellyfinDoubleDigits() {
         let url = PathBuilder.episodePath(
             show: "The Wire", year: "2002", season: 3, episode: 12,
