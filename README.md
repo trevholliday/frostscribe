@@ -18,6 +18,12 @@ A native macOS tool for ripping and preserving physical disc media to a local [J
 
 Frostscribe wraps `makemkvcon` and `HandBrakeCLI` into a polished interactive CLI and menu bar app. Insert a disc, confirm the title, and walk away. The background worker handles encoding while you use your Mac normally.
 
+<p align="center">
+  <img src="docs/screenshots/review-owned.png" width="49%" alt="Review screen: two episodes already in the library at 720p are unchecked, the two new episodes are queued" />
+  <img src="docs/screenshots/review-upgrade.png" width="49%" alt="Review screen: the library has 480p copies, so the DVD is offered as an upgrade" />
+</p>
+<p align="center"><sub>Left: episodes already in your library are skipped. Right: 480p copies are offered as an upgrade.</sub></p>
+
 ---
 
 ## Stability
