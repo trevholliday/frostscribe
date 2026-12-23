@@ -104,7 +104,35 @@ struct DiscPlannerTests {
             Self.title(4, "1:10:00", 15_000_000_000, segments: "10,11,12,30"),
         ]
         let plan = DiscPlanner.plan(titles: titles, discType: .bluray, isTV: true, season: 6, startEpisode: 1)
-        #expect(plan.items.map(\.role) == [.episode, .episode, .episode, .duplicate, .playAll])
+        let roles = Dictionary(uniqueKeysWithValues: plan.items.map { ($0.title.number, $0.role) })
+        #expect(roles == [0: .episode, 1: .episode, 2: .episode, 3: .duplicate, 4: .playAll])
+    }
+
+    @Test func keepsSameLengthEpisodesAndOrdersBlurayBySegment() {
+        let gilmoreSeason3 = [
+            Self.title(0, "0:44:32", 7_744_770_048, file: "00005.mpls", segments: "12"),
+            Self.title(1, "0:44:30", 7_911_462_912, file: "00004.mpls", segments: "11"),
+            Self.title(2, "0:44:29", 7_907_254_272, file: "00000.mpls", segments: "3"),
+            Self.title(3, "0:06:03", 207_937_536, file: "00008.mpls", segments: "7,8"),
+            Self.title(4, "0:44:28", 7_905_884_160, file: "00002.mpls", segments: "1"),
+            Self.title(5, "0:44:22", 7_887_808_512, file: "00003.mpls", segments: "2"),
+            Self.title(6, "0:41:30", 7_537_367_040, file: "00001.mpls", segments: "0"),
+        ]
+        let plan = DiscPlanner.plan(titles: gilmoreSeason3, discType: .bluray, isTV: true, season: 3, startEpisode: 13)
+        let episodes = plan.items.filter { $0.role == .episode }
+        #expect(episodes.map(\.title.number) == [6, 4, 5, 2, 1, 0])
+        #expect(episodes.map(\.episode) == [13, 14, 15, 16, 17, 18])
+        #expect(!plan.items.contains { $0.role == .duplicate })
+    }
+
+    @Test func flagsByteIdenticalDVDTitlesAsDuplicates() {
+        let titles = [
+            Self.title(0, "0:44:29", 1_600_000_000),
+            Self.title(1, "0:44:30", 1_600_400_000),
+            Self.title(2, "0:44:29", 1_600_000_000),
+        ]
+        let plan = DiscPlanner.plan(titles: titles, discType: .dvd, isTV: true, season: 3, startEpisode: 1)
+        #expect(plan.items.map(\.role) == [.episode, .episode, .duplicate])
     }
 
     @Test func prefersTheDiscDBMapping() {

@@ -60,7 +60,8 @@ private extension DiscPlanner {
             }
         }
         let wanted = items.contains { $0.role == .episode || $0.role == .feature }
-        return wanted ? DiscPlan(items: items, source: .discDB) : nil
+        let ordered = items.sorted { ($0.episode ?? .max, $0.title.number) < ($1.episode ?? .max, $1.title.number) }
+        return wanted ? DiscPlan(items: ordered, source: .discDB) : nil
     }
 
     static func isSame(_ title: DiscTitle, _ entry: DiscDBMatch.Title) -> Bool {
@@ -96,12 +97,14 @@ private extension DiscPlanner {
         }
 
         var next = startEpisode
-        return titles.map { title in
-            let role = roles[title.number] ?? .extra
-            guard role == .episode else { return DiscPlan.Item(title: title, role: role) }
-            defer { next += 1 }
-            return DiscPlan.Item(title: title, role: .episode, season: season, episode: next)
-        }
+        return titles
+            .map { DiscPlan.Item(title: $0, role: roles[$0.number] ?? .extra) }
+            .sorted { playbackOrder($0, $1, discType: discType) }
+            .map { item in
+                guard item.role == .episode else { return item }
+                defer { next += 1 }
+                return DiscPlan.Item(title: item.title, role: .episode, season: season, episode: next)
+            }
     }
 
     static func movieItems(_ titles: [DiscTitle], discType: DiscType) -> [DiscPlan.Item] {
@@ -137,8 +140,15 @@ private extension DiscPlanner {
 
     static func isDuplicate(_ a: DiscTitle, of b: DiscTitle, discType: DiscType) -> Bool {
         if discType != .dvd, let mapA = a.segmentsMap, mapA == b.segmentsMap { return true }
-        guard abs(a.durationSeconds - b.durationSeconds) <= 1 else { return false }
-        return abs(Double(a.sizeBytes - b.sizeBytes)) <= Double(max(a.sizeBytes, b.sizeBytes)) * 0.005
+        return a.sizeBytes > 0 && a.sizeBytes == b.sizeBytes && abs(a.durationSeconds - b.durationSeconds) <= 1
+    }
+
+    static func playbackOrder(_ a: DiscPlan.Item, _ b: DiscPlan.Item, discType: DiscType) -> Bool {
+        guard discType != .dvd else { return a.title.number < b.title.number }
+        let first = { (item: DiscPlan.Item) in
+            item.title.segmentsMap.flatMap { map in Int(map.prefix { $0.isNumber }) } ?? .max
+        }
+        return (first(a), a.title.number) < (first(b), b.title.number)
     }
 
     static func isPlayAll(_ title: DiscTitle, episodes: [DiscTitle], episodeSeconds: Int, discType: DiscType) -> Bool {
