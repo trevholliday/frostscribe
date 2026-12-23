@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import FrostscribeCore
 
 struct DiscInsertHandler: ViewModifier {
 
@@ -17,18 +18,7 @@ struct DiscInsertHandler: ViewModifier {
 
     func body(content: Content) -> some View {
         content.onReceive(NotificationCenter.default.publisher(for: .vigilDiscInserted)) { _ in
-            vigil.refresh()
-            guard vigil.isWatching else {
-                show()
-                ripFlow.discInserted()
-                return
-            }
-            Task {
-                guard let review = await vigil.autoScribe() else { return }
-                show()
-                ripFlow.reset()
-                ripFlow.present(scan: review.scan, identification: review.identification)
-            }
+            Task { await handleInsert() }
         }
     }
 }
@@ -36,6 +26,27 @@ struct DiscInsertHandler: ViewModifier {
 // MARK: - Private
 
 private extension DiscInsertHandler {
+    func handleInsert() async {
+        let key = await Task.detached { await DiscVolume.waitForMount()?.identityKey }.value
+        if let key, key == ripFlow.lastDiscKey {
+            ripFlow.repeatDiscInserted()
+            return
+        }
+        vigil.refresh()
+        guard vigil.isWatching else {
+            show()
+            ripFlow.discInserted()
+            return
+        }
+        guard let review = await vigil.autoScribe() else {
+            ripFlow.lastDiscKey = key
+            return
+        }
+        show()
+        ripFlow.reset()
+        ripFlow.present(scan: review.scan, identification: review.identification)
+    }
+
     func show() {
         navigation.selectedSection = .rip
         openWindow(id: "rip-flow")

@@ -21,6 +21,9 @@ final class RipFlowCoordinator {
 
     private(set) var libraryCopies: [LibraryCopy] = []
 
+    var lastDiscKey: String?
+    private(set) var isRepeatDisc = false
+
     private(set) var searchResults: [TMDBClient.SearchResult] = []
     private(set) var isSearching = false
 
@@ -175,6 +178,10 @@ extension RipFlowCoordinator {
         loadArtwork()
     }
 
+    func repeatDiscInserted() {
+        isRepeatDisc = true
+    }
+
     func discInserted() {
         switch phase {
         case .idle, .done, .error:
@@ -224,6 +231,9 @@ extension RipFlowCoordinator {
         }
         recordSelection()
         Worker.kick()
+        Task {
+            lastDiscKey = await Task.detached { DiscVolume.mounted()?.identityKey }.value
+        }
         jobIds = newJobs.map(\.id)
         jobs = newJobs
         ripEstimate = selectionEstimate
@@ -243,6 +253,7 @@ extension RipFlowCoordinator {
         searchTask = nil
         libraryTask = nil
         libraryCopies = []
+        isRepeatDisc = false
         phase = .idle
         steps = ScanSteps()
         scanMessage = ""

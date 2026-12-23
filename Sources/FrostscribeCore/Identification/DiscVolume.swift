@@ -16,6 +16,8 @@ public struct DiscVolume: Sendable {
 
     public var isBluray: Bool { FileManager.default.fileExists(atPath: url.appending(path: "BDMV").path) }
 
+    public var identityKey: String { "\(name)|\(contentHash ?? "")" }
+
     // MARK: - Init
 
     public init(url: URL) {
@@ -28,6 +30,14 @@ public struct DiscVolume: Sendable {
         return volumes
             .first { fm.fileExists(atPath: $0.appending(path: "BDMV").path) || fm.fileExists(atPath: $0.appending(path: "VIDEO_TS").path) }
             .map(DiscVolume.init)
+    }
+
+    public static func waitForMount(seconds: Int = 10) async -> DiscVolume? {
+        for _ in 0..<seconds {
+            if let volume = mounted() { return volume }
+            try? await Task.sleep(for: .seconds(1))
+        }
+        return mounted()
     }
 
     public static func contentHash(of files: [(name: String, size: Int64)]) -> String {

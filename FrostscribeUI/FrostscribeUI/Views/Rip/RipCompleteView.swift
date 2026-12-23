@@ -19,7 +19,10 @@ struct RipCompleteView: View {
                     .symbolEffect(.bounce, value: message)
             }
         } description: {
-            Text(isError ? message : "\(message). Swap in the next disc and Frostscribe will pick it up.")
+            VStack(spacing: 8) {
+                Text(isError ? message : "\(message). Swap in the next disc and Frostscribe will pick it up.")
+                if vm.isRepeatDisc { RepeatDiscNote() }
+            }
         } actions: {
             HStack {
                 Button {
@@ -33,11 +36,28 @@ struct RipCompleteView: View {
                 }
                 .disabled(isEjecting)
 
+                if vm.isRepeatDisc {
+                    Button("Scan Disc Now") {
+                        vm.reset()
+                        vm.startScan()
+                    }
+                }
                 Button(isError ? "Try Again" : "Done", action: vm.reset)
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
             }
             .controlSize(.large)
         }
+        .animation(.smooth, value: vm.isRepeatDisc)
+    }
+}
+
+struct RepeatDiscNote: View {
+    var body: some View {
+        Label("The same disc went back in, so it wasn't scanned again. Eject it, or use Scan Disc Now to rip it again.",
+              systemImage: "arrow.uturn.backward.circle")
+            .font(.callout)
+            .foregroundStyle(.orange)
+            .transition(.opacity)
     }
 }
