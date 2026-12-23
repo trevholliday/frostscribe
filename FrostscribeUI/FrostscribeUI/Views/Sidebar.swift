@@ -18,8 +18,7 @@ struct Sidebar: View {
         List(selection: $navigation.selectedSection) {
             Section {
                 row(.rip)
-                row(.encodeQueue)
-                    .badge(queueVM.activeCount)
+                row(.encodeQueue, badge: queueVM.activeCount)
                 row(.history)
             }
             Section("App") {
@@ -41,8 +40,9 @@ struct Sidebar: View {
 // MARK: - Private
 
 private extension Sidebar {
-    func row(_ section: AppSection) -> some View {
+    func row(_ section: AppSection, badge: Int = 0) -> some View {
         Label(section.label, systemImage: section.icon)
+            .badge(badge)
             .tag(section)
     }
 
