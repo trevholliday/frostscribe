@@ -43,32 +43,7 @@ public final class MakeMKVRunner: @unchecked Sendable, MakeMKVRunning {
     // MARK: - Sync implementations
 
     private func scanSync(onMessage: @escaping @Sendable (String) -> Void) throws -> DiscScanResult {
-        // Read all scan output synchronously to avoid a race where the readabilityHandler
-        // is nil'd before the kernel pipe buffer is drained, causing titles to be lost.
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: resolvedBinPath())
-        process.arguments = ["-r", "info", "disc:0"]
-
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
-
-        activeProcess = process
-        try process.run()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        activeProcess = nil
-
-        guard process.terminationStatus == 0 else {
-            if process.terminationReason == .uncaughtSignal { throw CancellationError() }
-            throw FrostscribeError.makemkvFailed(exitCode: process.terminationStatus)
-        }
-
-        let lines = (String(data: data, encoding: .utf8) ?? "")
-            .components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-        lines.forEach(onMessage)
+        let lines = try run(arguments: ["-r", "info", "disc:0"], onLine: onMessage)
         return buildScanResult(from: lines)
     }
 
@@ -113,15 +88,15 @@ public final class MakeMKVRunner: @unchecked Sendable, MakeMKVRunning {
 
         let collector = OutputCollector(onLine: onLine)
 
-        pipe.fileHandleForReading.readabilityHandler = { handle in
-            collector.consume(handle.availableData)
-        }
-
         activeProcess = process
         try process.run()
+        let handle = pipe.fileHandleForReading
+        while case let data = handle.availableData, !data.isEmpty {
+            collector.consume(data)
+        }
+        collector.consume(Data([0x0A]))
         process.waitUntilExit()
         activeProcess = nil
-        pipe.fileHandleForReading.readabilityHandler = nil
 
         guard process.terminationStatus == 0 else {
             if process.terminationReason == .uncaughtSignal { throw CancellationError() }
@@ -219,8 +194,6 @@ public final class MakeMKVRunner: @unchecked Sendable, MakeMKVRunning {
     }
 }
 
-// @unchecked Sendable is intentional: readabilityHandler is a sync escaping closure
-// that cannot be made async. NSLock below protects all mutable state.
 private final class OutputCollector: @unchecked Sendable {
     private let lock = NSLock()
     private var buffer = Data()

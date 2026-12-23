@@ -6,6 +6,7 @@ struct MenuBarView: View {
     @Environment(QueueViewModel.self) private var queueVM
     @Environment(VigilViewModel.self) private var vigilVM
     @Environment(NavigationCoordinator.self) private var navCoordinator
+    @Environment(RipFlowCoordinator.self) private var ripFlow
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -50,7 +51,7 @@ struct MenuBarView: View {
                 Image(systemName: "eye")
                     .font(.caption2)
                     .foregroundStyle(FrostTheme.glacier)
-                    .help("Vigil Mode active — watching for disc insertion")
+                    .help("AutoScribe is on — discs rip automatically")
             }
             Spacer()
             statusBadge
@@ -88,7 +89,10 @@ struct MenuBarView: View {
 
     private var footerRow: some View {
         HStack {
-            Button { openSection(AppSection.rip) } label: {
+            Button {
+                openSection(AppSection.rip)
+                ripFlow.startScan()
+            } label: {
                 Label("Rip Disc", systemImage: "opticaldisc")
                     .font(.caption)
             }

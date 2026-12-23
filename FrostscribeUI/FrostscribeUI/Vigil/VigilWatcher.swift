@@ -10,9 +10,11 @@ extension Notification.Name {
 /// Must be started and stopped on the main thread.
 final class VigilWatcher: @unchecked Sendable {
     private var session: DASession?
+    fileprivate var startedAt = Date.distantFuture
 
     func start() {
         guard session == nil else { return }
+        startedAt = .now
         let s = DASessionCreate(kCFAllocatorDefault)!
         DASessionScheduleWithRunLoop(s, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
         DARegisterDiskAppearedCallback(s, nil, vigilDiskAppearedCallback, Unmanaged.passUnretained(self).toOpaque())
@@ -45,6 +47,7 @@ final class VigilWatcher: @unchecked Sendable {
 private func vigilDiskAppearedCallback(disk: DADisk, context: UnsafeMutableRawPointer?) {
     guard let ctx = context else { return }
     let watcher = Unmanaged<VigilWatcher>.fromOpaque(ctx).takeUnretainedValue()
+    guard Date.now.timeIntervalSince(watcher.startedAt) > 3 else { return }
     guard let desc = DADiskCopyDescription(disk) as? [CFString: Any] else { return }
     guard watcher.isOpticalDisc(desc) else { return }
     NotificationCenter.default.post(name: .vigilDiscInserted, object: nil)

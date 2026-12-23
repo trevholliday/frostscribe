@@ -6,7 +6,19 @@ public final class TMDBClient: Sendable {
         case tv
     }
 
-    public struct SearchResult: Sendable {
+    public struct Episode: Equatable, Sendable {
+        public var number: Int
+        public var name: String
+        public var runtimeMinutes: Int?
+
+        public init(number: Int, name: String, runtimeMinutes: Int? = nil) {
+            self.number = number
+            self.name = name
+            self.runtimeMinutes = runtimeMinutes
+        }
+    }
+
+    public struct SearchResult: Hashable, Identifiable, Sendable {
         public var id: Int
         public var title: String
         public var year: String
@@ -46,7 +58,7 @@ public final class TMDBClient: Sendable {
 
         return decoded.results
             .filter { $0.mediaType == "movie" || $0.mediaType == "tv" }
-            .prefix(5)
+            .prefix(10)
             .compactMap { result -> SearchResult? in
                 guard let mediaType = MediaType(rawValue: result.mediaType) else { return nil }
                 let title = result.title ?? result.name ?? "Unknown"
@@ -122,15 +134,14 @@ public final class TMDBClient: Sendable {
 
     // TMDBSearching conformance is declared in an extension below.
 
-    public func seasonEpisodeCount(tvId: Int, season: Int) async throws -> Int? {
-        guard isConfigured else { return nil }
-
+    public func episodes(tvId: Int, season: Int) async throws -> [Episode] {
+        guard isConfigured else { return [] }
         let url = URL(string: "https://api.themoviedb.org/3/tv/\(tvId)/season/\(season)?api_key=\(apiKey)&language=en-US")!
-        let request = URLRequest(url: url)
-
-        let (data, _) = try await URLSession.shared.data(for: request)
+        let (data, _) = try await URLSession.shared.data(for: URLRequest(url: url))
         let response = try JSONDecoder().decode(SeasonResponse.self, from: data)
-        return response.episodes?.count
+        return (response.episodes ?? []).map {
+            Episode(number: $0.episodeNumber, name: $0.name ?? "", runtimeMinutes: $0.runtime)
+        }
     }
 
     private struct MultiSearchResponse: Decodable {
@@ -172,8 +183,16 @@ public final class TMDBClient: Sendable {
     }
 
     private struct SeasonResponse: Decodable {
-        var episodes: [Episode]?
-        struct Episode: Decodable {}
+        var episodes: [SeasonEpisode]?
+        struct SeasonEpisode: Decodable {
+            var episodeNumber: Int
+            var name: String?
+            var runtime: Int?
+            enum CodingKeys: String, CodingKey {
+                case episodeNumber = "episode_number"
+                case name, runtime
+            }
+        }
     }
 
     // MARK: - Details response types

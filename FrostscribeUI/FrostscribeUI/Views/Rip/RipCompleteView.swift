@@ -2,60 +2,42 @@ import SwiftUI
 import FrostscribeCore
 
 struct RipCompleteView: View {
-    let vm: RipFlowViewModel
-    let title: String
-    let isError: Bool
-    let message: String
 
+    let message: String
+    let isError: Bool
+
+    @Environment(RipFlowCoordinator.self) private var vm
     @State private var isEjecting = false
-    @State private var ejected = false
 
     var body: some View {
-        VStack(spacing: FrostTheme.paddingL) {
-            Spacer()
-            Image(systemName: isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                .font(.system(size: 65))
-                .foregroundStyle(isError ? FrostTheme.alert : FrostTheme.teal)
-            Text(title)
-                .font(.system(size: 25, weight: .bold))
-                .lineLimit(1)
-            Text(message)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, FrostTheme.paddingL)
-            if isError {
-                Button("Try Again") { vm.reset() }
-                    .buttonStyle(.frostDestructive)
-            } else {
-                Button("Rip Another Disc") { vm.reset() }
-                    .buttonStyle(.frostPrimary)
+        ContentUnavailableView {
+            Label {
+                Text(isError ? "Something Went Wrong" : "All Set")
+            } icon: {
+                Image(systemName: isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                    .foregroundStyle(isError ? .orange : .green)
+                    .symbolEffect(.bounce, value: message)
             }
-            if ejected {
-                Label("Disc ejected", systemImage: "checkmark.circle")
-                    .font(.system(size: 15))
-                    .foregroundStyle(FrostTheme.teal)
-            } else {
+        } description: {
+            Text(isError ? message : "\(message). Swap in the next disc and Frostscribe will pick it up.")
+        } actions: {
+            HStack {
                 Button {
                     isEjecting = true
                     Task {
-                        await Task.detached { DiscEjector().eject() }.value
+                        await vm.ejectDisc()
                         isEjecting = false
-                        ejected = true
                     }
                 } label: {
-                    if isEjecting {
-                        Label("Ejecting…", systemImage: "eject")
-                    } else {
-                        Label("Eject Disc", systemImage: "eject")
-                    }
+                    Label(isEjecting ? "Ejecting…" : "Eject", systemImage: "eject")
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .font(.system(size: 15))
                 .disabled(isEjecting)
+
+                Button(isError ? "Try Again" : "Done", action: vm.reset)
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
             }
-            Spacer()
+            .controlSize(.large)
         }
-        .padding(FrostTheme.paddingL)
     }
 }

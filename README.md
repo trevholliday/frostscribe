@@ -113,19 +113,18 @@ Logs: `~/Library/Logs/Frostscribe/worker.log`
 
 Open **FrostscribeUI** from `/Applications`. The snowflake icon lives in your menu bar and shows rip/encode status at a glance.
 
-Click **Rip Disc** to open the guided rip flow:
+Insert a disc. Frostscribe opens and starts reading it on its own (or click **Rip Disc**):
 
-1. Disc scans automatically
-2. Search TMDB to identify the title (or enter manually)
-3. Select the disc title and audio tracks
-4. Confirm output path
-5. The rip runs in the background worker — closing the app will not interrupt it
-6. Encoding begins automatically when the rip finishes
-7. Push notification fires on completion (configure via `event_hook`)
+1. While MakeMKV scans, Frostscribe fingerprints the disc and looks it up on [TheDiscDB](https://thediscdb.com), a community catalog that records which title on a disc is which episode.
+2. If the disc isn't catalogued, it reads the volume label (`PSYCH_S6_D2` → Psych, season 6, disc 2) and searches TMDB. It decides movie vs. TV from the title layout.
+3. One review screen shows what it found. For TV, the real episodes are checked and numbered. "Play All" titles, duplicate playlists and extras are folded away. Numbering continues from what is already in your library.
+4. Episodes or movies you already own are unchecked with an **In library** tag. Frostscribe only suggests a re-rip when the disc beats your copy: a DVD over a 480p copy, a Blu-ray over anything below 1080p, a UHD over anything below 4K.
+5. Click **Rip** (or press Return). The rip runs in the background worker — closing the app will not interrupt it. The disc ejects when the last title finishes, ready for the next one.
+6. Encoding begins automatically when the rip finishes, and `event_hook` fires on completion.
 
-**TV show discs:** After identifying the show, Frostscribe presents all episode-length titles with checkboxes. Set the season and starting episode number, select the episodes you want, and click **Queue Episodes**. Each episode is queued as a separate rip job; the disc is not ejected until all jobs complete.
+Click **Not right?** on the review screen to search TMDB (results appear as you type) or enter a title by hand.
 
-**Vigil Mode** (default) means ripping is guided and interactive. Disable it in Settings to enable **AutoScribe**, which rips any inserted disc automatically without prompting.
+**Vigil Mode** (default) means ripping is guided and interactive. Disable it in Settings to enable **AutoScribe**, which rips any inserted disc without prompting when it is confident: a TheDiscDB match, or a clear TMDB match with known episode numbers. Anything it is unsure about opens the review screen instead, and discs you already own are skipped and ejected.
 
 ### CLI
 

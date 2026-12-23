@@ -1,4 +1,4 @@
-public struct DiscTitle: Codable, Sendable {
+public struct DiscTitle: Codable, Equatable, Sendable {
     public var number: Int
     public var name: String
     /// Human-readable title description from MakeMKV (attrs[2]), e.g. "Feature Film", "Director's Commentary".
@@ -36,6 +36,12 @@ public struct DiscTitle: Codable, Sendable {
         case 2: return parts[0]
         default: return 0
         }
+    }
+
+    public var durationSeconds: Int { Self.seconds(from: duration) }
+
+    public static func seconds(from duration: String) -> Int {
+        duration.split(separator: ":").compactMap { Int($0) }.reduce(0) { $0 * 60 + $1 }
     }
 
     /// True if the video stream appears to be 4K (width ≥ 3840).

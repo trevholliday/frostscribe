@@ -275,7 +275,7 @@ struct RipCommand: AsyncParsableCommand {
         let tmdb = TMDBClient(apiKey: config.tmdbApiKey)
 
         if tmdb.isConfigured, let discName = discName {
-            let query = cleanForTMDB(discName.replacingOccurrences(of: "_", with: " ").capitalized)
+            let query = DiscLabel(discName).title
             Colors.info("Searching TMDB: \(Colors.bold)\(query)\(Colors.reset)")
 
             let results = try await tmdb.searchMulti(query: query)
@@ -328,13 +328,6 @@ struct RipCommand: AsyncParsableCommand {
         case 480:     return "480p"
         default:      return "\(height)p"
         }
-    }
-
-    private func cleanForTMDB(_ name: String) -> String {
-        let stopPattern = #"\b(bluray|blu-ray|dvd|disc|disk|remux|uhd|hdr|4k)\b"#
-        var result = name.replacingOccurrences(of: stopPattern, with: "", options: [.regularExpression, .caseInsensitive])
-        result = result.replacingOccurrences(of: "  +", with: " ", options: .regularExpression)
-        return result.trimmingCharacters(in: .whitespaces)
     }
 
     // MARK: - Output path

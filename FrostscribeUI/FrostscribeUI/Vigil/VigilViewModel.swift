@@ -5,192 +5,79 @@ import FrostscribeCore
 @Observable
 final class VigilViewModel {
 
-    // MARK: - State
+    private(set) var isWatching = false
+    private(set) var isWorking = false
 
-    enum Phase: Equatable {
-        case idle
-        case scanning
-        case ripping(progress: Int)
-        case error(String)
-
-        static func == (lhs: Phase, rhs: Phase) -> Bool {
-            switch (lhs, rhs) {
-            case (.idle, .idle), (.scanning, .scanning): return true
-            case (.ripping(let a), .ripping(let b)): return a == b
-            case (.error(let a), .error(let b)):     return a == b
-            default: return false
-            }
-        }
+    func refresh() {
+        isWatching = !((try? ConfigManager().load())?.vigilMode ?? true)
     }
 
-    private(set) var phase: Phase = .idle
-    private(set) var currentTitle: String = ""
-    var isWatching: Bool { watcher != nil }
+    func autoScribe() async -> Review? {
+        guard !isWorking, let config = try? ConfigManager().load() else { return nil }
+        let queue = RipQueueManager(appSupportURL: ConfigManager.appSupportURL)
+        guard !((try? queue.read().contains(where: \.isActive)) ?? false) else { return nil }
+        isWorking = true
+        defer { isWorking = false }
 
-    // MARK: - Private
-
-    private var watcher: VigilWatcher?
-    private var observerTask: Task<Void, Never>?
-    private var ripTask: Task<Void, Never>?
-
-    // MARK: - Lifecycle
-
-    func startWatchingIfEnabled() {
-        let config = (try? ConfigManager().load()) ?? Config()
-        // vigilMode=true means user is present (guided/interactive). AutoScribe runs only when vigilMode=false.
-        guard !config.vigilMode else { return }
-
-        let w = VigilWatcher()
-        observerTask = Task { [weak self] in
-            for await _ in NotificationCenter.default.notifications(named: .vigilDiscInserted) {
-                await self?.discInserted()
-            }
-        }
-        w.start()
-        watcher = w
-    }
-
-    func stopWatching() {
-        watcher?.stop()
-        watcher = nil
-        observerTask?.cancel()
-        observerTask = nil
-        ripTask?.cancel()
-        ripTask = nil
-    }
-
-    // MARK: - Disc handling
-
-    private func discInserted() {
-        guard phase == .idle else { return }
-        // Don't start a new rip if one is already running (e.g. via CLI or a previous vigil trigger)
-        let status = try? StatusManager(appSupportURL: ConfigManager.appSupportURL).read()
-        guard status?.status != .ripping else { return }
-        ripTask = Task { await autoRip() }
-    }
-
-    private func autoRip() async {
-        let config: Config
-        do { config = try ConfigManager().load() }
-        catch {
-            phase = .error("Config missing — run frostscribe init")
-            await resetAfterDelay()
-            return
-        }
-
-        phase = .scanning
-
-        let runner = MakeMKVRunner(binPath: config.makemkvBin)
         let hook = HookRunner(command: config.eventHook)
-
-        let scanResult: DiscScanResult
-        do { scanResult = try await runner.scan() }
-        catch {
-            // Not a supported disc — ignore silently
-            phase = .idle
-            return
+        let identifier = DiscIdentifier(
+            tmdb: TMDBClient(apiKey: config.tmdbApiKey), config: config,
+            queuedJobs: { (try? queue.read()) ?? [] }
+        )
+        let fingerprintTask = Task.detached { await identifier.fingerprint() }
+        guard let scan = try? await MakeMKVRunner(binPath: config.makemkvBin).scan(), !scan.titles.isEmpty else {
+            fingerprintTask.cancel()
+            return nil
+        }
+        var id = await identifier.identify(scan: scan, fingerprint: await fingerprintTask.value)
+        let copies = await Library.copies(of: id, season: id.season, config: config)
+        var plan = DiscPlanner.plan(
+            titles: scan.titles, discType: scan.discType, isTV: id.isTV,
+            season: id.season, startEpisode: id.startEpisode, match: id.discDBMatch
+        )
+        if id.isTV, plan.source == .rules,
+           let start = Library.alignedStart(of: plan.wanted.map(\.title), in: copies) {
+            id.startEpisode = start
+            id.isNumberingKnown = true
+            plan = DiscPlanner.plan(titles: scan.titles, discType: scan.discType, isTV: true,
+                                    season: id.season, startEpisode: start, match: nil)
+        }
+        let fresh = plan.wanted.filter { item in
+            Library.copy(of: item, isTV: id.isTV, in: copies)?.isWorthReplacing(with: scan.discType) ?? true
         }
 
-        guard let largestTitle = HeuristicTitleSuggester().suggest(from: scanResult.titles) else {
-            phase = .idle
-            return
+        let confident = id.confidence == .exact || (id.confidence == .likely && (!id.isTV || id.isNumberingKnown))
+        if confident, !plan.wanted.isEmpty, fresh.isEmpty {
+            hook.fire(event: "vigil_already_owned", title: "Already in your library: \(id.title)",
+                      body: "Nothing on this disc beats what you have, so AutoScribe skipped it.")
+            Task.detached { _ = DiscEjector().eject() }
+            return nil
+        }
+        guard confident, !fresh.isEmpty else {
+            hook.fire(event: "vigil_needs_review", title: "Check this disc: \(id.title)",
+                      body: "AutoScribe wasn't sure what's on it. Review it in Frostscribe.")
+            return Review(scan: scan, identification: id)
         }
 
-        let (mediaTitle, year, mediaType) = await lookupTitle(discName: scanResult.discName, config: config)
-        guard let mediaTitle else {
-            hook.fire(event: "vigil_unknown_disc", title: "Unknown Disc",
-                      body: "Vigil Mode could not identify this disc. Run 'frostscribe rip' manually.")
-            phase = .idle
-            return
-        }
-
-        // TV shows need interactive episode selection — hand off to the user
-        if mediaType == .tv {
-            hook.fire(event: "vigil_tv_identified", title: "TV Disc Identified: \(mediaTitle)",
-                      body: "Run 'frostscribe rip' to select episodes and start ripping.")
-            phase = .idle
-            return
-        }
-
-        currentTitle = mediaTitle
-
-        let outputURL = PathBuilder.moviePath(
-            title: mediaTitle,
-            year: year,
-            baseDir: URL(fileURLWithPath: config.moviesDir),
-            mediaServer: config.mediaServer
-        )
-
-        let ripInput = RipInput(
-            titleNumber: largestTitle.number,
-            baseTemp: URL(fileURLWithPath: config.tempDir),
-            mediaType: .movie,
-            jobLabel: mediaTitle,
-            discType: scanResult.discType,
-            titleSizeBytes: largestTitle.sizeBytes
-        )
-
-        let encodeInput = EncodeInput(
-            outputURL: outputURL,
-            preset: EncoderPreset.preset(for: scanResult.discType),
-            discType: scanResult.discType.rawValue,
-            title: mediaTitle
-        )
-
-        hook.fire(event: "ripping_started", title: "Ripping Started", body: mediaTitle)
-
-        let ripUseCase = RipUseCase(
-            runner: runner,
-            status: StatusManager(appSupportURL: ConfigManager.appSupportURL),
-            ejector: DiscEjector(),
-            historyStore: RipHistoryStore(appSupportURL: ConfigManager.appSupportURL)
-        )
-
-        let encodeUseCase = EncodeUseCase(
-            queue: QueueManager(appSupportURL: ConfigManager.appSupportURL)
-        )
-
-        phase = .ripping(progress: 0)
-
+        let jobs = RipQueueJob.jobs(for: fresh, identification: id, scan: scan, config: config)
         do {
-            let mkvURL = try await ripUseCase.execute(ripInput) { [weak self] pct in
-                Task { @MainActor [weak self] in
-                    self?.phase = .ripping(progress: pct)
-                }
-            }
-            try encodeUseCase.execute(encodeInput, inputMKV: mkvURL)
-            hook.fire(event: "rip_complete", title: "Rip Complete", body: "\(mediaTitle) — added to encode queue")
+            for job in jobs { try queue.add(job) }
         } catch {
-            hook.fire(event: "rip_failed", title: "Rip Failed", body: mediaTitle)
-            phase = .error(error.localizedDescription)
-            await resetAfterDelay()
-            return
+            hook.fire(event: "rip_failed", title: "Rip Failed", body: id.title)
+            return nil
         }
-
-        phase = .idle
-        currentTitle = ""
+        Worker.kick()
+        let what = id.isTV ? "\(jobs.count) episode\(jobs.count == 1 ? "" : "s")" : id.title
+        hook.fire(event: "ripping_started", title: "Ripping \(id.title)", body: "AutoScribe queued \(what).")
+        return nil
     }
+}
 
-    // MARK: - TMDB
+// MARK: - Child Types
 
-    private func lookupTitle(discName: String?, config: Config) async -> (String?, String, TMDBClient.MediaType?) {
-        let currentYear = String(Calendar.current.component(.year, from: .now))
-        let tmdb = TMDBClient(apiKey: config.tmdbApiKey)
-        guard tmdb.isConfigured, let name = discName else { return (nil, currentYear, nil) }
-
-        let query = name
-            .replacing("_", with: " ")
-            .capitalized
-        guard let results = try? await tmdb.searchMulti(query: query),
-              let top = results.first else {
-            return (nil, currentYear, nil)
-        }
-        return (top.title, top.year.isEmpty ? currentYear : top.year, top.mediaType)
-    }
-
-    private func resetAfterDelay() async {
-        try? await Task.sleep(for: .seconds(8))
-        phase = .idle
-        currentTitle = ""
+extension VigilViewModel {
+    struct Review {
+        var scan: DiscScanResult
+        var identification: DiscIdentification
     }
 }
