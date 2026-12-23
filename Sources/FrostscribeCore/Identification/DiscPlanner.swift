@@ -140,7 +140,8 @@ private extension DiscPlanner {
 
     static func isDuplicate(_ a: DiscTitle, of b: DiscTitle, discType: DiscType) -> Bool {
         if discType != .dvd, let mapA = a.segmentsMap, mapA == b.segmentsMap { return true }
-        return a.sizeBytes > 0 && a.sizeBytes == b.sizeBytes && abs(a.durationSeconds - b.durationSeconds) <= 1
+        return a.sizeBytes > 0 && a.sizeBytes == b.sizeBytes
+            && a.durationSeconds == b.durationSeconds && a.chapters == b.chapters
     }
 
     static func playbackOrder(_ a: DiscPlan.Item, _ b: DiscPlan.Item, discType: DiscType) -> Bool {

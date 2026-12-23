@@ -126,13 +126,16 @@ struct DiscPlannerTests {
     }
 
     @Test func flagsByteIdenticalDVDTitlesAsDuplicates() {
+        var otherChapters = Self.title(3, "0:44:29", 1_600_000_000)
+        otherChapters.chapters = "5"
         let titles = [
             Self.title(0, "0:44:29", 1_600_000_000),
             Self.title(1, "0:44:30", 1_600_400_000),
             Self.title(2, "0:44:29", 1_600_000_000),
+            otherChapters,
         ]
         let plan = DiscPlanner.plan(titles: titles, discType: .dvd, isTV: true, season: 3, startEpisode: 1)
-        #expect(plan.items.map(\.role) == [.episode, .episode, .duplicate])
+        #expect(plan.items.map(\.role) == [.episode, .episode, .duplicate, .episode])
     }
 
     @Test func prefersTheDiscDBMapping() {
