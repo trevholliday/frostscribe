@@ -22,6 +22,7 @@ struct ConfigCodableTests {
         #expect(config.qualityBluray == .rf18)
         #expect(config.qualityUHD == .rf18)
         #expect(config.selectAudioTracks == false)
+        #expect(config.funMode == false)
         #expect(config.encoderTypeDVD == .software)
         #expect(config.encoderTypeBluray == .hardware)
         #expect(config.encoderTypeUHD == .hardware)
@@ -46,6 +47,7 @@ struct ConfigCodableTests {
         config.eventHook = "notify.sh"
         config.vigilMode = false
         config.selectAudioTracks = true
+        config.funMode = true
         config.encoderTypeDVD = .hardware
         config.encoderTypeBluray = .software
         config.encoderTypeUHD = .software
@@ -69,6 +71,7 @@ struct ConfigCodableTests {
         #expect(loaded.eventHook == "notify.sh")
         #expect(loaded.vigilMode == false)
         #expect(loaded.selectAudioTracks == true)
+        #expect(loaded.funMode == true)
         #expect(loaded.encoderTypeDVD == .hardware)
         #expect(loaded.encoderTypeBluray == .software)
         #expect(loaded.encoderTypeUHD == .software)
@@ -218,5 +221,6 @@ struct ConfigCodableTests {
         #expect(loaded.filterMovieTitles == true)
         #expect(loaded.qualityDVD == .rf20)
         #expect(loaded.qualityBluray == .rf18)
+        #expect(loaded.funMode == false)
     }
 }

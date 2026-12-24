@@ -13,6 +13,8 @@ public struct Config: Sendable {
     /// When false, AutoScribe is active — the app auto-rips any inserted disc without user input.
     public var vigilMode: Bool
     public var selectAudioTracks: Bool
+    /// When true, stopping a rip or ejecting a disc plays a sound. Off until the user turns it on.
+    public var funMode: Bool
     public var encoderTypeDVD: EncoderType
     public var encoderTypeBluray: EncoderType
     public var encoderTypeUHD: EncoderType
@@ -35,6 +37,7 @@ public struct Config: Sendable {
         eventHook: String = "",
         vigilMode: Bool = true,
         selectAudioTracks: Bool = false,
+        funMode: Bool = false,
         encoderTypeDVD: EncoderType = .software,
         encoderTypeBluray: EncoderType = .hardware,
         encoderTypeUHD: EncoderType = .hardware,
@@ -55,6 +58,7 @@ public struct Config: Sendable {
         self.eventHook = eventHook
         self.vigilMode = vigilMode
         self.selectAudioTracks = selectAudioTracks
+        self.funMode = funMode
         self.encoderTypeDVD = encoderTypeDVD
         self.encoderTypeBluray = encoderTypeBluray
         self.encoderTypeUHD = encoderTypeUHD
@@ -80,7 +84,7 @@ extension Config: Codable {
     enum CodingKeys: String, CodingKey {
         case mediaServer, moviesDir, tvDir, tempDir, tmdbApiKey, makemkvKey,
              makemkvBin, handbrakeBin, eventHook, vigilMode,
-             selectAudioTracks,
+             selectAudioTracks, funMode,
              encoderTypeDVD, encoderTypeBluray, encoderTypeUHD,
              qualityDVD, qualityBluray, qualityUHD,
              filterMovieTitles, skipEncodingDVD
@@ -99,6 +103,7 @@ extension Config: Codable {
         eventHook            = (try? c.decode(String.self,         forKey: .eventHook))            ?? ""
         vigilMode            = (try? c.decode(Bool.self,           forKey: .vigilMode))         ?? true
         selectAudioTracks    = (try? c.decode(Bool.self,           forKey: .selectAudioTracks)) ?? false
+        funMode              = (try? c.decode(Bool.self,           forKey: .funMode))           ?? false
         encoderTypeDVD       = (try? c.decode(EncoderType.self,    forKey: .encoderTypeDVD))    ?? .software
         encoderTypeBluray    = (try? c.decode(EncoderType.self,    forKey: .encoderTypeBluray)) ?? .hardware
         encoderTypeUHD       = (try? c.decode(EncoderType.self,    forKey: .encoderTypeUHD))    ?? .hardware

@@ -31,6 +31,10 @@ install:
 	sleep 0.5
 	rm -rf /Applications/FrostscribeUI.app
 	cp -R /tmp/frostscribe-build/Build/Products/Release/FrostscribeUI.app /Applications/
+	@echo "→ Signing FrostscribeUI so accepted permissions carry across installs..."
+	bash "$(CURDIR)/scripts/sign-ui.sh" \
+		"/Applications/FrostscribeUI.app" \
+		"$(CURDIR)/FrostscribeUI/FrostscribeUI/FrostscribeUI.entitlements"
 	@echo "→ Reinstalling and starting worker..."
 	$(CURDIR)/.build/release/frostscribe worker reinstall
 	@echo ""
@@ -53,6 +57,9 @@ build-ui:
 	           -exportOptionsPlist scripts/ExportOptions.plist
 	@echo "→ Installing to /Applications..."
 	cp -r .build/FrostscribeUI/FrostscribeUI.app /Applications/
+	bash "$(CURDIR)/scripts/sign-ui.sh" \
+		"/Applications/FrostscribeUI.app" \
+		"$(CURDIR)/FrostscribeUI/FrostscribeUI/FrostscribeUI.entitlements"
 	@echo ""
 	@echo "✓ FrostscribeUI installed to /Applications/FrostscribeUI.app"
 

@@ -23,9 +23,11 @@ struct RipFlowView: View {
         .preferredColorScheme(.dark)
         .frame(minWidth: 820, idealWidth: 1040, minHeight: 560, idealHeight: 720)
         .confirmationDialog("Stop ripping?", isPresented: $confirmsStop) {
-            Button("Stop Ripping", role: .destructive, action: vm.reset)
+            Button("Stop and Eject", role: .destructive) {
+                Task { await vm.abortRip() }
+            }
         } message: {
-            Text("Episodes that already finished stay in the encode queue.")
+            Text("Episodes that already finished stay in the encode queue. The disc ejects.")
         }
         .onAppear {
             NSApp.setActivationPolicy(.regular)

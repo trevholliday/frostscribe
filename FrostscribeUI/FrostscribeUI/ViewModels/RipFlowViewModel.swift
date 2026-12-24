@@ -273,7 +273,21 @@ extension RipFlowCoordinator {
         backdropURLs = []
     }
 
+    /// Stop the rip in progress, eject the disc, and return to idle.
+    /// Cancel during a scan or review calls `reset()` and leaves the disc in.
+    func abortRip() async {
+        guard phase == .ripping else { return }
+        FunSound.playIfEnabled()
+        reset()
+        await eject()
+    }
+
     func ejectDisc() async {
+        FunSound.playIfEnabled()
+        await eject()
+    }
+
+    private func eject() async {
         await Task.detached { _ = DiscEjector().eject() }.value
     }
 }

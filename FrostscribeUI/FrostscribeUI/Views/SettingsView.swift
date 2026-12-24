@@ -57,6 +57,7 @@ struct SettingsView: View {
                 Toggle("Select audio tracks before ripping", isOn: $config.selectAudioTracks)
                     .tint(FrostTheme.frostCyan)
                     .onChange(of: config.selectAudioTracks) { save() }
+                funModeToggle
             }
 
             if let error = saveError {
@@ -127,6 +128,17 @@ struct SettingsView: View {
             Button("Keep Vigil Mode", role: .cancel) { }
         } message: {
             Text("AutoScribe will automatically rip any disc inserted into the drive without asking you first. Make sure you only insert discs you own.")
+        }
+    }
+
+    private var funModeToggle: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle("Fun mode", isOn: $config.funMode)
+                .tint(FrostTheme.frostCyan)
+                .onChange(of: config.funMode) { save() }
+            Text("Plays a vomit sound when you stop a rip or eject a disc.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
