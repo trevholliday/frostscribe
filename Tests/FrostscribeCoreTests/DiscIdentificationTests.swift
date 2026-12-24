@@ -21,6 +21,10 @@ struct DiscLabelTests {
         ("SE7EN_WS", DiscLabel(title: "Se7En")),
         ("INCEPTION_BLURAY", DiscLabel(title: "Inception")),
         ("STAR_TREK_TNG_S5_BD3", DiscLabel(title: "Star Trek Tng", season: 5, disc: 3)),
+        ("GILMORE GIRLS SEASON TWO DISC 1", DiscLabel(title: "Gilmore Girls", season: 2, disc: 1)),
+        ("GILMORE_GIRLS_SEASON_ONE_DISC_4", DiscLabel(title: "Gilmore Girls", season: 1, disc: 4)),
+        ("GILMORE GIRLS SEASON TWENTY-ONE DISC TWELVE", DiscLabel(title: "Gilmore Girls", season: 21, disc: 12)),
+        ("PSYCH SEASON SIX", DiscLabel(title: "Psych", season: 6)),
     ])
     func parses(raw: String, expected: DiscLabel) {
         #expect(DiscLabel(raw) == expected)
