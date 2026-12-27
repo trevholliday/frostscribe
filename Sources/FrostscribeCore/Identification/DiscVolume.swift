@@ -53,17 +53,32 @@ public struct DiscVolume: Sendable {
 
 extension DiscVolume {
     public var contentHash: String? {
+        let files = hashedFiles
+        return files.isEmpty ? nil : Self.contentHash(of: files)
+    }
+
+    /// Hashes to look up on TheDiscDB, best first. Its DVD hash covers every file in VIDEO_TS,
+    /// but some entries (Psych season 1, disc 1) were submitted with a hash of the VOB files only.
+    public var lookupHashes: [String] {
+        let files = hashedFiles
+        guard !files.isEmpty else { return [] }
+        let official = Self.contentHash(of: files)
+        let vobs = files.filter { $0.name.uppercased().hasSuffix(".VOB") }
+        guard !isBluray, !vobs.isEmpty, vobs.count < files.count else { return [official] }
+        return [official, Self.contentHash(of: vobs)]
+    }
+
+    private var hashedFiles: [(name: String, size: Int64)] {
         let folder = isBluray ? url.appending(path: "BDMV/STREAM") : url.appending(path: "VIDEO_TS")
         guard let entries = try? FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: [.fileSizeKey]
-        ) else { return nil }
-        let files = entries
+        ) else { return [] }
+        return entries
             .filter { !isBluray || $0.pathExtension.lowercased() == "m2ts" }
             .compactMap { file -> (name: String, size: Int64)? in
                 guard let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize else { return nil }
                 return (file.lastPathComponent, Int64(size))
             }
-        return files.isEmpty ? nil : Self.contentHash(of: files)
     }
 
     public var metadataTitle: String? {

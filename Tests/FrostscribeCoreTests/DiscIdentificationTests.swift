@@ -52,6 +52,25 @@ struct DiscVolumeTests {
 
         let expected = DiscVolume.contentHash(of: [("00000.m2ts", 20), ("00001.m2ts", 10)])
         #expect(DiscVolume(url: root).contentHash == expected)
+        #expect(DiscVolume(url: root).lookupHashes == [expected])
+    }
+
+    @Test func looksUpDVDsByAllFilesThenByVOBsOnly() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let video = root.appending(path: "VIDEO_TS")
+        try FileManager.default.createDirectory(at: video, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let files: [(name: String, size: Int64)] = [
+            ("VIDEO_TS.IFO", 10), ("VTS_01_0.BUP", 20), ("VTS_01_0.IFO", 20), ("VTS_01_0.VOB", 30), ("VTS_01_1.VOB", 40),
+        ]
+        for file in files {
+            try Data(count: Int(file.size)).write(to: video.appending(path: file.name))
+        }
+
+        let volume = DiscVolume(url: root)
+        let official = DiscVolume.contentHash(of: files)
+        #expect(volume.contentHash == official)
+        #expect(volume.lookupHashes == [official, DiscVolume.contentHash(of: Array(files.suffix(2)))])
     }
 }
 
@@ -154,6 +173,24 @@ struct DiscPlannerTests {
         #expect(plan.wanted.first?.name == "Ghosts")
         #expect(plan.wanted.first?.episode == 1)
         #expect(plan.items.first { $0.title.number == 4 }?.role == .playAll)
+    }
+
+    @Test func ripsOnlyThePilotOnPsychSeason1Disc1() {
+        let titles = [
+            Self.title(0, "1:06:02", 2_550_978_560),
+            Self.title(2, "0:07:40", 306_429_952),
+            Self.title(4, "0:09:42", 387_960_832),
+            Self.title(8, "1:17:45", 3_444_441_088),
+        ]
+        let match = DiscDBMatch(title: "Psych", year: 2006, isSeries: true, tmdbId: 1447, titles: [
+            .init(index: 0, durationSeconds: 3962, sizeBytes: 2_550_978_560, sourceFile: "01", kind: .episode(season: 1, episode: 1), name: "Pilot"),
+            .init(index: 18, durationSeconds: 4665, sizeBytes: 3_444_441_088, sourceFile: "20", kind: .extra, name: "International Pilot"),
+        ])
+        let plan = DiscPlanner.plan(titles: titles, discType: .dvd, isTV: true, season: 1, startEpisode: 1, match: match)
+        #expect(plan.source == .discDB)
+        #expect(plan.wanted.map(\.title.number) == [0])
+        #expect(plan.wanted.first?.episode == 1)
+        #expect(plan.items.first { $0.title.number == 8 }?.name == "International Pilot")
     }
 }
 

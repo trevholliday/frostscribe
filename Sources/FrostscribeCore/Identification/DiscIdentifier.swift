@@ -30,10 +30,14 @@ public struct DiscIdentifier: Sendable {
 
     public func fingerprint() async -> Fingerprint? {
         guard let volume = DiscVolume.mounted() else { return nil }
-        let hash = volume.contentHash
+        let hashes = volume.lookupHashes
+        var hash = hashes.first
         var match: DiscDBMatch?
-        if let hash {
-            match = try? await discDB.lookup(contentHash: hash)
+        for candidate in hashes {
+            guard let found = try? await discDB.lookup(contentHash: candidate) else { continue }
+            hash = candidate
+            match = found
+            break
         }
         return Fingerprint(volumeName: volume.name, contentHash: hash, metadataTitle: volume.metadataTitle, match: match)
     }
