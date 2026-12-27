@@ -175,6 +175,33 @@ struct DiscPlannerTests {
         #expect(plan.items.first { $0.title.number == 4 }?.role == .playAll)
     }
 
+    @Test func picksThePilotOverFeaturettesWithoutACatalogMatch() {
+        let titles = [
+            Self.title(0, "1:06:02", 2_550_978_560), Self.title(1, "0:02:57", 118_069_248),
+            Self.title(2, "0:07:40", 306_429_952), Self.title(3, "0:07:24", 295_884_800),
+            Self.title(4, "0:09:42", 387_960_832), Self.title(5, "0:06:53", 275_464_192),
+            Self.title(6, "0:03:25", 136_241_152), Self.title(7, "0:07:46", 311_359_488),
+            Self.title(8, "1:17:45", 3_444_441_088),
+        ]
+        let plan = DiscPlanner.plan(titles: titles, discType: .dvd, isTV: true, season: 1, startEpisode: 1)
+        #expect(plan.wanted.map(\.title.number) == [0])
+    }
+
+    @Test func keepsShortEpisodesNextToTheirPlayAll() {
+        let titles = (0..<6).map { Self.title($0, "0:07:1\($0)", 300_000_000 + $0) } + [Self.title(6, "0:43:15", 1_800_000_000)]
+        let plan = DiscPlanner.plan(titles: titles, discType: .dvd, isTV: true, season: 1, startEpisode: 1)
+        #expect(plan.wanted.map(\.title.number) == [0, 1, 2, 3, 4, 5])
+    }
+
+    @Test func prefersAnExactSeriesTitleOverAPartialMovieTitle() {
+        let series = TMDBClient.SearchResult(id: 1447, title: "Psych", year: "2006", mediaType: .tv)
+        let movie = TMDBClient.SearchResult(id: 457840, title: "Psych: The Movie", year: "2017", mediaType: .movie)
+        #expect(DiscIdentifier.pick(from: [movie, series], query: "Psych", preferTV: false)?.id == 1447)
+        #expect(DiscIdentifier.pick(from: [series, movie], query: "Psych The Movie", preferTV: false)?.id == 457840)
+        #expect(DiscIdentifier.pick(from: [movie, series], query: "Psych", preferTV: true)?.id == 1447)
+        #expect(DiscIdentifier.pick(from: [movie, series], query: "PSYCH D1", preferTV: false)?.id == 457840)
+    }
+
     @Test func ripsOnlyThePilotOnPsychSeason1Disc1() {
         let titles = [
             Self.title(0, "1:06:02", 2_550_978_560),

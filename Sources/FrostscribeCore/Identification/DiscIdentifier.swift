@@ -59,7 +59,7 @@ public struct DiscIdentifier: Sendable {
             let query = fingerprint?.metadataTitle.map(Self.showName) ?? label.title
             let preferTV = label.season != nil || DiscPlanner.looksLikeTV(scan.titles, discType: scan.discType)
             let results = query.isEmpty ? [] : (try? await tmdb.searchMulti(query: query)) ?? []
-            let pick = results.first { $0.mediaType == (preferTV ? .tv : .movie) } ?? results.first
+            let pick = Self.pick(from: results, query: query, preferTV: preferTV)
             result = DiscIdentification(
                 title: pick?.title ?? query,
                 year: pick?.year ?? "",
@@ -128,6 +128,21 @@ extension DiscIdentifier {
             self.metadataTitle = metadataTitle
             self.match = match
         }
+    }
+}
+
+// MARK: - Matching
+
+extension DiscIdentifier {
+    /// The preferred type wins among equally good titles, but an exact title beats a partial one of the preferred type:
+    /// a disc labelled PSYCH is the series, not "Psych: The Movie".
+    static func pick(from results: [TMDBClient.SearchResult], query: String, preferTV: Bool) -> TMDBClient.SearchResult? {
+        let preferred: TMDBClient.MediaType = preferTV ? .tv : .movie
+        let exact = results.filter { normalized($0.title) == normalized(query) }
+        return exact.first { $0.mediaType == preferred }
+            ?? (preferTV ? nil : exact.first)
+            ?? results.first { $0.mediaType == preferred }
+            ?? results.first
     }
 }
 

@@ -12,6 +12,7 @@ public enum DiscPlanner {
     static let minimumSeconds = 300
     static let episodeTolerance = 0.15
     static let longFactor = 1.6
+    static let featuretteSeconds = 15 * 60
 
     public static func plan(
         titles: [DiscTitle],
@@ -168,7 +169,14 @@ private extension DiscPlanner {
         let groups = durations.map { center in durations.filter { isNear($0, center) } }
         let best = groups.max { score($0) < score($1) }
         guard let best, score(best) > 0 else { return durations.max() }
-        return best.sorted()[best.count / 2]
+        let length = best.sorted()[best.count / 2]
+        // A play-all is never longer than the episodes in it, so a much longer title next to a few short ones
+        // is the episode and they are featurettes (a feature-length pilot and its extras).
+        if length < featuretteSeconds,
+           let episode = durations.first(where: { Double($0) > Double(best.reduce(0, +)) * 1.25 }) {
+            return episode
+        }
+        return length
     }
 
     static func score(_ group: [Int]) -> Int {
