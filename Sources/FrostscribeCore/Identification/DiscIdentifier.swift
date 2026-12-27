@@ -83,7 +83,12 @@ public struct DiscIdentifier: Sendable {
         if let tmdbId = result.tmdbId, let episodes = try? await tmdb.episodes(tvId: tmdbId, season: result.season) {
             result.episodeNames = Dictionary(episodes.map { ($0.number, $0.name) }, uniquingKeysWith: { a, _ in a })
         }
-        guard result.discDBMatch == nil else { return }
+        // A catalogued disc keeps its own episode numbers. Continuing after the last ripped file would shift a later disc.
+        if let start = result.catalogStartEpisode {
+            result.startEpisode = start
+            result.isNumberingKnown = true
+            return
+        }
         let next = Self.nextEpisode(show: result.title, year: result.year, season: result.season,
                                     config: config, jobs: queuedJobs())
         result.startEpisode = result.label.disc == 1 ? 1 : next

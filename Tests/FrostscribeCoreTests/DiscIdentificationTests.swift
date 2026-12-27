@@ -192,6 +192,21 @@ struct DiscPlannerTests {
         #expect(plan.wanted.first?.episode == 1)
         #expect(plan.items.first { $0.title.number == 8 }?.name == "International Pilot")
     }
+
+    @Test func numbersFromCatalogStartWhenTitlesDoNotPair() {
+        let match = DiscDBMatch(title: "Gilmore Girls", year: 2000, isSeries: true, tmdbId: 4586, titles: [
+            .init(index: 1, durationSeconds: 100, sizeBytes: 100, sourceFile: "nope", kind: .episode(season: 1, episode: 22), name: "Love, Daisies and Troubadours"),
+            .init(index: 0, durationSeconds: 100, sizeBytes: 100, sourceFile: "nope-2", kind: .episode(season: 1, episode: 21), name: "I Can't Get Started"),
+        ])
+        let titles = [
+            Self.title(0, "0:42:56", 1_500_000_000),
+            Self.title(1, "0:42:50", 1_480_000_000),
+        ]
+        let plan = DiscPlanner.plan(titles: titles, discType: .dvd, isTV: true, season: 1, startEpisode: 21, match: match)
+        #expect(match.startEpisode == 21)
+        #expect(plan.source == .rules)
+        #expect(plan.wanted.map(\.episode) == [21, 22])
+    }
 }
 
 @Suite("TheDiscDB")
@@ -238,5 +253,42 @@ struct NextEpisodeTests {
                                  titleSizeBytes: 0, outputPath: "", preset: "", encodeTitle: "Psych", episode: "S06E07")
         #expect(DiscIdentifier.nextEpisode(show: "Psych", year: "2006", season: 6, config: config, jobs: [queued]) == 8)
         #expect(DiscIdentifier.nextEpisode(show: "Psych", year: "2006", season: 7, config: config, jobs: [queued]) == 1)
+    }
+
+    @Test func usesCatalogStartInsteadOfTheLastRippedEpisode() async throws {
+        let tv = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: tv) }
+        let season = tv.appending(path: "Gilmore Girls/Season 01")
+        try FileManager.default.createDirectory(at: season, withIntermediateDirectories: true)
+        try Data().write(to: season.appending(path: "S01E16.mkv"))
+
+        let identifier = DiscIdentifier(tmdb: TMDBClient(apiKey: ""), config: Config(mediaServer: .plex, tvDir: tv.path))
+        let match = DiscDBMatch(title: "Gilmore Girls", year: 2000, isSeries: true, tmdbId: 4586, titles: [
+            .init(index: 1, durationSeconds: 2640, sizeBytes: 1, sourceFile: nil, kind: .episode(season: 1, episode: 22), name: nil),
+            .init(index: 0, durationSeconds: 2580, sizeBytes: 1, sourceFile: nil, kind: .episode(season: 1, episode: 21), name: nil),
+            .init(index: 2, durationSeconds: 90, sizeBytes: 1, sourceFile: nil, kind: .extra, name: "Trailer"),
+        ])
+        var catalogued = DiscIdentification(
+            title: "Gilmore Girls", year: "2000", isTV: true, season: 1,
+            discDBMatch: match, label: DiscLabel(title: "Gilmore Girls", season: 1, disc: 6)
+        )
+        await identifier.fillSeason(&catalogued)
+        #expect(catalogued.catalogStartEpisode == 21)
+        #expect(catalogued.startEpisode == 21)
+        #expect(catalogued.isNumberingKnown)
+
+        var uncatalogued = DiscIdentification(
+            title: "Gilmore Girls", year: "2000", isTV: true, season: 1,
+            label: DiscLabel(title: "Gilmore Girls", season: 1, disc: 6)
+        )
+        await identifier.fillSeason(&uncatalogued)
+        #expect(uncatalogued.catalogStartEpisode == nil)
+        #expect(uncatalogued.startEpisode == 17)
+
+        catalogued.season = 2
+        await identifier.fillSeason(&catalogued)
+        #expect(catalogued.catalogStartEpisode == nil)
+        #expect(catalogued.startEpisode == 1)
+        #expect(!catalogued.isNumberingKnown)
     }
 }

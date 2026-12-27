@@ -150,6 +150,10 @@ private extension DiscReviewView {
                 Label("Check the first episode number", systemImage: "exclamationmark.circle")
                     .font(.callout)
                     .foregroundStyle(.orange)
+            } else if vm.plan?.source == .rules, let start = identification?.catalogStartEpisode, vm.startEpisode == start {
+                Label("Starts at E\(start) on TheDiscDB", systemImage: "list.number")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             } else if vm.plan?.source == .rules {
                 Label("Continues your library", systemImage: "arrow.turn.down.right")
                     .font(.callout)

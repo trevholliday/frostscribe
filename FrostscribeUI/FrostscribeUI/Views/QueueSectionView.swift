@@ -3,6 +3,7 @@ import FrostscribeCore
 
 struct QueueSectionView: View {
     @Environment(QueueViewModel.self) private var queueVM
+    @State private var renumbering: EncodeJob?
 
     private static let maxVisible = 5
 
@@ -32,7 +33,7 @@ struct QueueSectionView: View {
             } else {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(Array(activeJobs.prefix(Self.maxVisible))) { job in
-                        QueueRowView(job: job)
+                        QueueRowView(job: job) { renumbering = $0 }
                     }
                     if activeJobs.count > Self.maxVisible {
                         Text("+ \(activeJobs.count - Self.maxVisible) more")
@@ -43,5 +44,10 @@ struct QueueSectionView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .sheet(item: $renumbering) { job in
+            RenumberEpisodeSheet(name: job.label, code: job.episode) { season, episode in
+                try queueVM.renumber(job, season: season, episode: episode)
+            }
+        }
     }
 }

@@ -3,6 +3,7 @@ import FrostscribeCore
 
 struct QueueRowView: View {
     let job: EncodeJob
+    var onRenumber: ((EncodeJob) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -20,6 +21,11 @@ struct QueueRowView: View {
             if job.status == .encoding {
                 ProgressView(value: job.progress.progressFraction)
                     .tint(FrostTheme.glacier)
+            }
+        }
+        .contextMenu {
+            if let onRenumber, job.status == .pending, EpisodeCode.parse(job.episode ?? "") != nil {
+                Button("Change season and episode") { onRenumber(job) }
             }
         }
     }

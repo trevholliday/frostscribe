@@ -39,6 +39,7 @@
 		H3B2C3D4E5F6A7B8C9D0E1F2 /* DiskArbitration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = H3B2C3D4E5F6A7B8C9D0E1F1 /* DiskArbitration.framework */; };
 		FA01C3D4E5F6A7B8C9D0E1F2 /* RipFlowViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA01C3D4E5F6A7B8C9D0E1F1 /* RipFlowViewModel.swift */; };
 		F501C3D4E5F6A7B8C9D0E1F2 /* FunSound.swift in Sources */ = {isa = PBXBuildFile; fileRef = F501C3D4E5F6A7B8C9D0E1F1 /* FunSound.swift */; };
+		F502C3D4E5F6A7B8C9D0E1F2 /* RenumberEpisodeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F502C3D4E5F6A7B8C9D0E1F1 /* RenumberEpisodeSheet.swift */; };
 		FC01C3D4E5F6A7B8C9D0E1F2 /* NavigationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC01C3D4E5F6A7B8C9D0E1F1 /* NavigationCoordinator.swift */; };
 		FA02C3D4E5F6A7B8C9D0E1F2 /* RipFlowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA02C3D4E5F6A7B8C9D0E1F1 /* RipFlowView.swift */; };
 		FA03C3D4E5F6A7B8C9D0E1F2 /* RipIdleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA03C3D4E5F6A7B8C9D0E1F1 /* RipIdleView.swift */; };
@@ -64,6 +65,7 @@
 		F3B2C3D4E5F6A7B8C9D0E1F2 /* VigilViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VigilViewModel.swift; sourceTree = "<group>"; };
 		FA01C3D4E5F6A7B8C9D0E1F1 /* RipFlowViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RipFlowViewModel.swift; sourceTree = "<group>"; };
 		F501C3D4E5F6A7B8C9D0E1F1 /* FunSound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FunSound.swift; sourceTree = "<group>"; };
+		F502C3D4E5F6A7B8C9D0E1F1 /* RenumberEpisodeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenumberEpisodeSheet.swift; sourceTree = "<group>"; };
 		FC01C3D4E5F6A7B8C9D0E1F1 /* NavigationCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationCoordinator.swift; sourceTree = "<group>"; };
 		FA02C3D4E5F6A7B8C9D0E1F1 /* RipFlowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RipFlowView.swift; sourceTree = "<group>"; };
 		FA03C3D4E5F6A7B8C9D0E1F1 /* RipIdleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RipIdleView.swift; sourceTree = "<group>"; };
@@ -203,6 +205,7 @@
 				D1B2C3D4E5F6A7B8C9D0E1F3 /* QueueSectionView.swift */,
 				D1B2C3D4E5F6A7B8C9D0E1F4 /* QueueRowView.swift */,
 				D1B2C3D4E5F6A7B8C9D0E1F5 /* SettingsView.swift */,
+				F502C3D4E5F6A7B8C9D0E1F1 /* RenumberEpisodeSheet.swift */,
 				LV01C3D4E5F6A7B8C9D0E1F1 /* LogsView.swift */,
 				SV01C3D4E5F6A7B8C9D0E1F1 /* StatsView.swift */,
 				FA00C3D4E5F6A7B8C9D0E1F1 /* Rip */,
@@ -338,6 +341,7 @@
 				F3B2C3D4E5F6A7B8C9D0E1F4 /* VigilViewModel.swift in Sources */,
 				FA01C3D4E5F6A7B8C9D0E1F2 /* RipFlowViewModel.swift in Sources */,
 				F501C3D4E5F6A7B8C9D0E1F2 /* FunSound.swift in Sources */,
+				F502C3D4E5F6A7B8C9D0E1F2 /* RenumberEpisodeSheet.swift in Sources */,
 				FC01C3D4E5F6A7B8C9D0E1F2 /* NavigationCoordinator.swift in Sources */,
 				FA02C3D4E5F6A7B8C9D0E1F2 /* RipFlowView.swift in Sources */,
 				FA03C3D4E5F6A7B8C9D0E1F2 /* RipIdleView.swift in Sources */,

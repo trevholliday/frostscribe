@@ -35,7 +35,7 @@ final class VigilViewModel {
             titles: scan.titles, discType: scan.discType, isTV: id.isTV,
             season: id.season, startEpisode: id.startEpisode, match: id.discDBMatch
         )
-        if id.isTV, plan.source == .rules,
+        if id.isTV, plan.source == .rules, id.catalogStartEpisode == nil,
            let start = Library.alignedStart(of: plan.wanted.map(\.title), in: copies) {
             id.startEpisode = start
             id.isNumberingKnown = true

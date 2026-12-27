@@ -282,6 +282,13 @@ extension RipFlowCoordinator {
         await eject()
     }
 
+    func renumber(_ job: RipQueueJob, season: Int, episode: Int) throws {
+        try ripQueue.renumber(id: job.id, season: season, episode: episode)
+        if let all = try? ripQueue.read() {
+            jobs = jobIds.compactMap { id in all.first { $0.id == id } }
+        }
+    }
+
     func ejectDisc() async {
         FunSound.playIfEnabled()
         await eject()
@@ -453,7 +460,7 @@ private extension RipFlowCoordinator {
             if id.isTV {
                 identification?.episodeNames = id.episodeNames
                 identification?.isNumberingKnown = id.isNumberingKnown
-                if id.discDBMatch == nil { startEpisode = id.startEpisode }
+                startEpisode = id.startEpisode
             }
             applyLibrary(copies)
         }
@@ -462,7 +469,7 @@ private extension RipFlowCoordinator {
     func applyLibrary(_ copies: [LibraryCopy]) {
         libraryCopies = copies
         guard let plan else { return }
-        if isTV, plan.source == .rules {
+        if isTV, plan.source == .rules, identification?.catalogStartEpisode == nil {
             let episodes = plan.items.filter { $0.role == .episode }.map(\.title)
             if let start = Library.alignedStart(of: episodes, in: copies) {
                 startEpisode = start

@@ -82,6 +82,25 @@ public final class QueueManager: QueueManaging, @unchecked Sendable {
         }
     }
 
+    public func renumber(id: String, season: Int, episode: Int) throws {
+        try lock.withLock {
+            var jobs = try _read()
+            guard let index = jobs.firstIndex(where: { $0.id == id }),
+                  jobs[index].status == .pending else { throw RenumberError.notPending }
+            let code = EpisodeCode.formatted(season: season, episode: episode)
+            let output = EpisodeCode.retargetedPath(jobs[index].output, season: season, episode: episode)
+            let rips = try RipQueueManager(appSupportURL: fileURL.deletingLastPathComponent()).read()
+            try RenumberError.check(
+                output, replacing: jobs[index].output, code: code,
+                otherOutputs: jobs.filter { $0.isActive && $0.id != id }.map(\.output)
+                    + rips.filter(\.isActive).map(\.outputPath)
+            )
+            jobs[index].episode = code
+            jobs[index].output = output
+            try _write(jobs)
+        }
+    }
+
     private func _read() throws -> [EncodeJob] {
         guard FileManager.default.fileExists(atPath: fileURL.path) else {
             return []

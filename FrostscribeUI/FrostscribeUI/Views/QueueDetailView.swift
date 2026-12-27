@@ -11,6 +11,7 @@ import FrostscribeCore
 struct QueueDetailView: View {
 
     @Environment(QueueViewModel.self) private var queueVM
+    @State private var renumbering: EncodeJob?
 
     var body: some View {
         let jobs = Array(queueVM.jobs.filter(\.isActive).reversed())
@@ -42,6 +43,12 @@ struct QueueDetailView: View {
                             ProgressView(value: job.progress.progressFraction)
                                 .animation(.smooth, value: job.progress)
                         }
+                        if job.status == .pending, EpisodeCode.parse(job.episode ?? "") != nil {
+                            Button("Change season and episode") { renumbering = job }
+                                .buttonStyle(.borderless)
+                                .font(.caption)
+                                .foregroundStyle(FrostTheme.frostCyan)
+                        }
                     }
                     .padding(.vertical, 4)
                 }
@@ -50,5 +57,10 @@ struct QueueDetailView: View {
             }
         }
         .navigationTitle("Encode Queue")
+        .sheet(item: $renumbering) { job in
+            RenumberEpisodeSheet(name: job.label, code: job.episode) { season, episode in
+                try queueVM.renumber(job, season: season, episode: episode)
+            }
+        }
     }
 }

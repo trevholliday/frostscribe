@@ -23,6 +23,12 @@ public struct DiscIdentification: Equatable, Sendable {
     public var episodeNames: [Int: String]
     public var label: DiscLabel
 
+    /// Where this disc starts, according to TheDiscDB. Nil when the disc is not catalogued, or the catalog has no episodes for `season`.
+    public var catalogStartEpisode: Int? {
+        guard let match = discDBMatch, match.season == season else { return nil }
+        return match.startEpisode
+    }
+
     // MARK: - Init
 
     public init(

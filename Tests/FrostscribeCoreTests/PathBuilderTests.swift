@@ -122,4 +122,32 @@ struct PathBuilderTests {
         #expect(url.path.contains("Season03"))
         #expect(url.path.hasSuffix("The Wire S03E12.mkv"))
     }
+
+    @Test func retargetKeepsJellyfinLayout() {
+        let path = "/Volumes/Media/TV Shows/Gilmore Girls (2000)/Season 02/Gilmore Girls (2000) - S02E13.mkv"
+        let updated = EpisodeCode.retargetedPath(path, season: 2, episode: 9)
+        #expect(updated == "/Volumes/Media/TV Shows/Gilmore Girls (2000)/Season 02/Gilmore Girls (2000) - S02E09.mkv")
+    }
+
+    @Test func retargetMovesSeasonFolder() {
+        let path = "/Shows/Gilmore Girls (2000)/Season 02/Gilmore Girls (2000) - S02E16.mkv"
+        let updated = EpisodeCode.retargetedPath(path, season: 3, episode: 1)
+        #expect(updated == "/Shows/Gilmore Girls (2000)/Season 03/Gilmore Girls (2000) - S03E01.mkv")
+    }
+
+    @Test func retargetKeepsKodiSeasonFolder() {
+        let path = "/Shows/Gilmore Girls/Season02/Gilmore Girls S02E13.mkv"
+        let updated = EpisodeCode.retargetedPath(path, season: 2, episode: 9)
+        #expect(updated == "/Shows/Gilmore Girls/Season02/Gilmore Girls S02E09.mkv")
+    }
+
+    @Test func retargetHandlesThreeDigitEpisodes() {
+        #expect(EpisodeCode.parse("S01E100")?.episode == 100)
+        #expect(EpisodeCode.retargetedPath("/Shows/Show/Season 01/S01E100.mkv", season: 1, episode: 5) == "/Shows/Show/Season 01/S01E05.mkv")
+    }
+
+    @Test func retargetLeavesShowNameContainingSeasonAlone() {
+        let updated = EpisodeCode.retargetedPath("/Shows/Season 4 Club (2010)/Season 01/Season 4 Club (2010) - S01E01.mkv", season: 2, episode: 3)
+        #expect(updated == "/Shows/Season 4 Club (2010)/Season 02/Season 4 Club (2010) - S02E03.mkv")
+    }
 }

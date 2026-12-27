@@ -40,6 +40,11 @@ final class QueueViewModel {
         refresh()
     }
 
+    func renumber(_ job: EncodeJob, season: Int, episode: Int) throws {
+        try queueManager.renumber(id: job.id, season: season, episode: episode)
+        refresh()
+    }
+
     func requeue(_ job: EncodeJob) {
         do {
             try queueManager.add(

@@ -17,6 +17,15 @@ public struct DiscDBMatch: Equatable, Sendable {
         titles.lazy.compactMap { if case .episode(let season, _) = $0.kind { season } else { nil } }.first
     }
 
+    /// Lowest episode number on this disc. Nil when the catalog lists no episodes.
+    public var startEpisode: Int? {
+        guard let season else { return nil }
+        return titles.lazy.compactMap { title -> Int? in
+            guard case .episode(let episodeSeason, let episode) = title.kind, episodeSeason == season else { return nil }
+            return episode
+        }.min()
+    }
+
     // MARK: - Init
 
     public init(title: String, year: Int, isSeries: Bool, tmdbId: Int?, titles: [Title]) {

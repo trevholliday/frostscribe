@@ -11,6 +11,7 @@ import FrostscribeCore
 struct RipProgressView: View {
 
     @Environment(RipFlowCoordinator.self) private var vm
+    @State private var renumbering: RipQueueJob?
 
     private var identification: DiscIdentification? { vm.identification }
 
@@ -62,6 +63,11 @@ struct RipProgressView: View {
             .scrollContentBackground(.hidden)
             .animation(.smooth, value: vm.jobs.map(\.status))
         }
+        .sheet(item: $renumbering) { job in
+            RenumberEpisodeSheet(name: job.jobLabel, code: job.episode) { season, episode in
+                try vm.renumber(job, season: season, episode: episode)
+            }
+        }
     }
 }
 
@@ -92,6 +98,11 @@ private extension RipProgressView {
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .frame(width: 40, alignment: .trailing)
+            } else if job.status == .pending, EpisodeCode.parse(job.episode ?? "") != nil {
+                Button("Change season and episode") { renumbering = job }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .foregroundStyle(FrostTheme.frostCyan)
             }
         }
         .padding(.vertical, 3)

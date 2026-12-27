@@ -150,4 +150,120 @@ struct QueueManagerTests {
         #expect(!done.isActive)
         #expect(!error.isActive)
     }
+
+    @Test func renumberPendingEpisodeUpdatesOutput() throws {
+        let dir = makeTemp()
+        let qm = QueueManager(appSupportURL: dir)
+        try qm.add(
+            input: URL(fileURLWithPath: "/raw/episode.mkv"),
+            output: URL(fileURLWithPath: "/Shows/Gilmore Girls (2000)/Season 02/Gilmore Girls (2000) - S02E13.mkv"),
+            preset: "preset",
+            title: "Gilmore Girls",
+            episode: "S02E13"
+        )
+        let id = try qm.read()[0].id
+        try qm.renumber(id: id, season: 2, episode: 9)
+        let job = try qm.read()[0]
+        #expect(job.episode == "S02E09")
+        #expect(job.output.hasSuffix("Season 02/Gilmore Girls (2000) - S02E09.mkv"))
+        #expect(job.input == "/raw/episode.mkv")
+    }
+
+    @Test func renumberLeavesEncodingJobAlone() throws {
+        let dir = makeTemp()
+        let qm = QueueManager(appSupportURL: dir)
+        try qm.add(
+            input: URL(fileURLWithPath: "/raw/episode.mkv"),
+            output: URL(fileURLWithPath: "/Shows/Show/Season 02/Show - S02E13.mkv"),
+            preset: "preset",
+            title: "Show",
+            episode: "S02E13"
+        )
+        let id = try qm.read()[0].id
+        try qm.updateStatus(id: id, status: .encoding)
+        #expect(throws: RenumberError.notPending) { try qm.renumber(id: id, season: 2, episode: 9) }
+        let job = try qm.read()[0]
+        #expect(job.episode == "S02E13")
+        #expect(job.status == .encoding)
+    }
+
+    @Test func renumberPendingRipUpdatesLabel() throws {
+        let dir = makeTemp()
+        let qm = RipQueueManager(appSupportURL: dir)
+        let job = RipQueueJob(
+            titleNumber: 1,
+            baseTempPath: "/tmp/rip",
+            mediaType: "tv",
+            jobLabel: "Gilmore Girls — S02E13",
+            discType: "dvd",
+            titleSizeBytes: 1,
+            outputPath: "/Shows/Gilmore Girls (2000)/Season 02/Gilmore Girls (2000) - S02E13.mkv",
+            preset: "preset",
+            encodeTitle: "Gilmore Girls",
+            episode: "S02E13"
+        )
+        try qm.add(job)
+        try qm.renumber(id: job.id, season: 2, episode: 9)
+        let loaded = try qm.read()[0]
+        #expect(loaded.episode == "S02E09")
+        #expect(loaded.jobLabel == "Gilmore Girls — S02E09")
+        #expect(loaded.outputPath.hasSuffix("S02E09.mkv"))
+        #expect(loaded.baseTempPath == "/tmp/rip")
+    }
+
+    @Test func renumberLeavesRippingJobAlone() throws {
+        let dir = makeTemp()
+        let qm = RipQueueManager(appSupportURL: dir)
+        let job = RipQueueJob(
+            titleNumber: 1,
+            baseTempPath: "/tmp/rip",
+            mediaType: "tv",
+            jobLabel: "Gilmore Girls — S02E13",
+            discType: "dvd",
+            titleSizeBytes: 1,
+            outputPath: "/Shows/Gilmore Girls (2000)/Season 02/Gilmore Girls (2000) - S02E13.mkv",
+            preset: "preset",
+            encodeTitle: "Gilmore Girls",
+            episode: "S02E13",
+            status: .ripping
+        )
+        try qm.add(job)
+        #expect(throws: RenumberError.notPending) { try qm.renumber(id: job.id, season: 2, episode: 9) }
+        #expect(try qm.read()[0].episode == "S02E13")
+        #expect(try qm.read()[0].jobLabel == "Gilmore Girls — S02E13")
+    }
+
+    @Test func renumberRefusesAnEpisodeWaitingInEitherQueue() throws {
+        let dir = makeTemp()
+        let encodes = QueueManager(appSupportURL: dir)
+        let rips = RipQueueManager(appSupportURL: dir)
+        let rip = RipQueueJob(
+            titleNumber: 1, baseTempPath: "", mediaType: "tvshow", jobLabel: "Show — S01E03", discType: "dvd",
+            titleSizeBytes: 1, outputPath: "/Shows/Show/Season 01/S01E03.mkv", preset: "", encodeTitle: "Show", episode: "S01E03"
+        )
+        try rips.add(rip)
+        for code in ["S01E01", "S01E02"] {
+            try encodes.add(input: URL(fileURLWithPath: "/raw/\(code).mkv"),
+                            output: URL(fileURLWithPath: "/Shows/Show/Season 01/\(code).mkv"),
+                            preset: "", title: "Show", episode: code)
+        }
+        let first = try encodes.read()[0].id
+        #expect(throws: RenumberError.episodeTaken("S01E02")) { try encodes.renumber(id: first, season: 1, episode: 2) }
+        #expect(throws: RenumberError.episodeTaken("S01E03")) { try encodes.renumber(id: first, season: 1, episode: 3) }
+        #expect(throws: RenumberError.episodeTaken("S01E01")) { try rips.renumber(id: rip.id, season: 1, episode: 1) }
+        #expect(try encodes.read()[0].episode == "S01E01")
+        #expect(try rips.read()[0].episode == "S01E03")
+    }
+
+    @Test func renumberRefusesAnExistingFile() throws {
+        let dir = makeTemp()
+        let season = dir.appending(path: "Show/Season 01")
+        try FileManager.default.createDirectory(at: season, withIntermediateDirectories: true)
+        try Data().write(to: season.appending(path: "S01E02.mkv"))
+        let qm = QueueManager(appSupportURL: dir)
+        try qm.add(input: URL(fileURLWithPath: "/raw/a.mkv"), output: season.appending(path: "S01E01.mkv"),
+                   preset: "", title: "Show", episode: "S01E01")
+        let id = try qm.read()[0].id
+        #expect(throws: RenumberError.episodeTaken("S01E02")) { try qm.renumber(id: id, season: 1, episode: 2) }
+    }
 }

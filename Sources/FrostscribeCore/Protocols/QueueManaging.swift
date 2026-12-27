@@ -7,6 +7,8 @@ public protocol QueueManaging: Sendable {
     func updateProgress(id: String, progress: String) throws
     func updateStatus(id: String, status: EncodeJob.Status, progress: String?, completedAt: Date?) throws
     func remove(id: String) throws
+    /// Pending jobs only. Encoding jobs keep the path HandBrake already opened.
+    func renumber(id: String, season: Int, episode: Int) throws
 }
 
 public extension QueueManaging {
