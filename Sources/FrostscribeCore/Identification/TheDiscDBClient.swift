@@ -108,7 +108,12 @@ private extension DiscDBMatch.Kind {
         case "MainMovie":
             self = .feature
         default:
-            self = item?.title?.localizedCaseInsensitiveContains("play all") == true ? .playAll : .extra
+            guard let item else {
+                self = .extra
+                return
+            }
+            self = item.title?.localizedCaseInsensitiveContains("play all") == true
+                ? .playAll : .bonus(BonusKind(catalogType: item.type, name: item.title))
         }
     }
 }

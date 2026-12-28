@@ -44,6 +44,7 @@ extension DiscDBMatch {
         case episode(season: Int, episode: Int)
         case feature
         case playAll
+        case bonus(BonusKind)
         case extra
     }
 

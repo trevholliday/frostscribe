@@ -56,4 +56,22 @@ public enum PathBuilder {
             return baseDir.appending(path: showFolder).appending(path: seasonFolder).appending(path: filename)
         }
     }
+
+    /// Bonus features live in a named folder beside the movie, or inside the show's season folder.
+    public static func bonusPath(name: String, kind: BonusKind, beside video: URL, mediaServer: MediaServer) -> URL {
+        let folder = mediaServer == .kodi ? "extras" : kind.folderName
+        return video.deletingLastPathComponent().appending(path: folder).appending(path: "\(safeFileName(name)).mkv")
+    }
+
+    /// Drops characters that Windows and SMB shares reject.
+    public static func safeFileName(_ name: String) -> String {
+        let cleaned = name
+            .replacing(": ", with: " - ")
+            .replacing("\"", with: "'")
+            .replacing(/[\/\\:|]/, with: "-")
+            .replacing(/[?*<>\p{Cc}]/, with: "")
+            .replacing(/\s+/, with: " ")
+        let trimmed = String(cleaned.prefix(120)).trimmingCharacters(in: CharacterSet(charactersIn: " ."))
+        return trimmed.isEmpty ? "Bonus" : trimmed
+    }
 }

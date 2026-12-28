@@ -23,6 +23,11 @@ public enum EpisodeCode {
         return (season, episode)
     }
 
+    /// True only when the text is a code and nothing else. A bonus feature's name can mention one.
+    public static func isCode(_ text: String?) -> Bool {
+        text?.wholeMatch(of: /[Ss]\d{1,2}[Ee]\d{1,3}/) != nil
+    }
+
     /// Point a library path at a different season and episode, keeping the show folder and server layout.
     public static func retargetedPath(_ path: String, season: Int, episode: Int) -> String {
         let file = URL(fileURLWithPath: path)

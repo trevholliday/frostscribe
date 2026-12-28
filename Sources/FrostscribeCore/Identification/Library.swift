@@ -65,6 +65,24 @@ public enum Library {
         return copies
     }
 
+    /// Lowercased names of the bonus features already saved for this movie or season.
+    public static func bonusNames(of id: DiscIdentification, season: Int, config: Config) async -> Set<String> {
+        let video = id.isTV
+            ? PathBuilder.episodePath(show: id.title, year: id.year, season: season, episode: 1,
+                                      baseDir: URL(fileURLWithPath: config.tvDir), mediaServer: config.mediaServer)
+            : PathBuilder.moviePath(title: id.title, year: id.year,
+                                    baseDir: URL(fileURLWithPath: config.moviesDir), mediaServer: config.mediaServer)
+        guard !id.title.isEmpty else { return [] }
+        let folders = Set(BonusKind.allCases.map {
+            PathBuilder.bonusPath(name: "x", kind: $0, beside: video, mediaServer: config.mediaServer).deletingLastPathComponent()
+        })
+        let files = folders.flatMap {
+            (try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) ?? []
+        }
+        return Set(files.filter { videoExtensions.contains($0.pathExtension.lowercased()) }
+            .map { $0.deletingPathExtension().lastPathComponent.lowercased() })
+    }
+
     public static func copy(of item: DiscPlan.Item, isTV: Bool, in copies: [LibraryCopy]) -> LibraryCopy? {
         if isTV {
             return item.episode.flatMap { episode in copies.first { $0.episode == episode } }

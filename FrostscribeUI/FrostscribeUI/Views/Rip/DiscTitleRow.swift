@@ -20,10 +20,13 @@ struct DiscTitleRow: View {
     let libraryCopy: LibraryCopy?
     let onToggle: () -> Void
 
+    @Environment(RipFlowCoordinator.self) private var vm
+    @FocusState private var isNaming: Bool
     @State private var showsDetail = false
     @State private var isHovering = false
 
     private var title: DiscTitle { item.title }
+    private var bonus: BonusKind? { vm.bonusKind(for: item) }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -39,10 +42,22 @@ struct DiscTitleRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
-                    Text(name ?? "Title \(title.number + 1)")
-                        .font(.body.weight(.semibold))
-                        .lineLimit(1)
-                    roleTag
+                    if bonus != nil, isSelected {
+                        TextField("Name", text: nameBinding, prompt: Text(vm.savedBonusName(for: item)))
+                            .textFieldStyle(.roundedBorder)
+                            .frame(maxWidth: 320)
+                            .focused($isNaming)
+                            .onSubmit { isNaming = false }
+                            .onChange(of: isNaming) { _, naming in
+                                if naming { vm.editingBonusID = item.id } else if vm.editingBonusID == item.id { vm.editingBonusID = nil }
+                            }
+                            .onDisappear { if vm.editingBonusID == item.id { vm.editingBonusID = nil } }
+                    } else {
+                        Text(bonus == nil ? name ?? "Title \(title.number + 1)" : bonusTitle)
+                            .font(.body.weight(.semibold))
+                            .lineLimit(1)
+                    }
+                    if canChangeKind { saveMenu } else { roleTag }
                     libraryTag
                 }
                 Text(details)
@@ -81,13 +96,43 @@ struct DiscTitleRow: View {
 // MARK: - Private
 
 private extension DiscTitleRow {
+    var nameBinding: Binding<String> {
+        Binding(get: { vm.bonusName(for: item) }, set: { vm.setBonusName($0, for: item) })
+    }
+
+    var bonusTitle: String {
+        let name = vm.bonusName(for: item)
+        return name.isEmpty ? vm.savedBonusName(for: item) : name
+    }
+
+    var canChangeKind: Bool {
+        isSelected && item.role != .playAll && item.role != .duplicate && (bonus != nil || item.role != .episode)
+    }
+
+    var saveMenu: some View {
+        let choice = Binding<RipFlowCoordinator.SaveChoice>(
+            get: { bonus.map { .bonus($0) } ?? .main },
+            set: { vm.setSaveChoice($0, for: item) }
+        )
+        return Picker("Save as", selection: choice) {
+            Text(vm.isTV ? "Episode" : "Movie").tag(RipFlowCoordinator.SaveChoice.main)
+            Divider()
+            ForEach(BonusKind.allCases, id: \.self) { kind in
+                Text(kind.displayName).tag(RipFlowCoordinator.SaveChoice.bonus(kind))
+            }
+        }
+        .labelsHidden()
+        .fixedSize()
+        .help("Choose how this is saved in your library")
+    }
+
     @ViewBuilder
     var roleTag: some View {
         switch item.role {
         case .playAll: Pill(text: "Play All", color: .orange)
         case .duplicate: Pill(text: "Duplicate", color: .secondary)
         case .alternate: Pill(text: "Other version", color: FrostTheme.glacier)
-        case .extra: Pill(text: "Extra", color: .secondary)
+        case .extra: Pill(text: bonus?.displayName ?? "Extra", color: .secondary)
         case .feature: Pill(text: "Main feature", color: .green)
         case .episode: EmptyView()
         }
@@ -95,7 +140,9 @@ private extension DiscTitleRow {
 
     @ViewBuilder
     var libraryTag: some View {
-        if let libraryCopy {
+        if bonus != nil {
+            if vm.ownsBonus(item) { Pill(text: "In library", color: .orange, systemImage: "tray.full") }
+        } else if let libraryCopy {
             if libraryCopy.isWorthReplacing(with: discType) {
                 Pill(text: "Upgrade · have \(libraryCopy.resolutionLabel)", color: .green, systemImage: "arrow.up")
             } else {

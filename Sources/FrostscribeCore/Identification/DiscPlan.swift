@@ -43,15 +43,19 @@ extension DiscPlan {
         public var season: Int?
         public var episode: Int?
         public var name: String?
+        /// Set when the title should be saved as a bonus feature instead of an episode or movie.
+        public var bonus: BonusKind?
 
         public var id: Int { title.number }
 
-        public init(title: DiscTitle, role: Role, season: Int? = nil, episode: Int? = nil, name: String? = nil) {
+        public init(title: DiscTitle, role: Role, season: Int? = nil, episode: Int? = nil, name: String? = nil,
+                    bonus: BonusKind? = nil) {
             self.title = title
             self.role = role
             self.season = season
             self.episode = episode
             self.name = name
+            self.bonus = bonus
         }
     }
 }

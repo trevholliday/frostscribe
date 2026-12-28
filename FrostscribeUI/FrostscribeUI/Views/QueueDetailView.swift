@@ -43,7 +43,7 @@ struct QueueDetailView: View {
                             ProgressView(value: job.progress.progressFraction)
                                 .animation(.smooth, value: job.progress)
                         }
-                        if job.status == .pending, EpisodeCode.parse(job.episode ?? "") != nil {
+                        if job.status == .pending, EpisodeCode.isCode(job.episode) {
                             Button("Change season and episode") { renumbering = job }
                                 .buttonStyle(.borderless)
                                 .font(.caption)

@@ -15,6 +15,11 @@ final class RipFlowCoordinator {
     private(set) var identification: DiscIdentification?
     private(set) var plan: DiscPlan?
     var selection: Set<Int> = []
+    private(set) var saveChoices: [Int: SaveChoice] = [:]
+    private(set) var bonusNames: [Int: String] = [:]
+    private(set) var ownedBonusNames: Set<String> = []
+    /// Return finishes typing a name. It must not also press Rip.
+    var editingBonusID: Int?
     var excludedAudioTracks: Set<Int> = []
 
     var isTV = false { didSet { if oldValue != isTV { identityChanged() } } }
@@ -68,9 +73,9 @@ final class RipFlowCoordinator {
         guard isTV, let plan else { return [:] }
         var numbers: [Int: Int] = [:]
         if plan.source == .discDB {
-            for item in plan.items where item.role == .episode { numbers[item.id] = item.episode }
+            for item in plan.items where item.role == .episode && bonusKind(for: item) == nil { numbers[item.id] = item.episode }
             var next = (numbers.values.max() ?? startEpisode - 1) + 1
-            for item in plan.items where selection.contains(item.id) && numbers[item.id] == nil {
+            for item in plan.items where selection.contains(item.id) && numbers[item.id] == nil && bonusKind(for: item) == nil {
                 numbers[item.id] = next
                 next += 1
             }
@@ -78,8 +83,8 @@ final class RipFlowCoordinator {
         }
         let owned = Set(libraryCopies.compactMap(\.episode))
         var next = startEpisode
-        for item in plan.items where selection.contains(item.id)
-            || (item.role == .episode && item.episode.map(owned.contains) == true) {
+        for item in plan.items where bonusKind(for: item) == nil && (selection.contains(item.id)
+            || (item.role == .episode && item.episode.map(owned.contains) == true)) {
             numbers[item.id] = next
             next += 1
         }
@@ -88,11 +93,17 @@ final class RipFlowCoordinator {
 
     var queuedItems: [DiscPlan.Item] {
         guard let plan else { return [] }
-        let chosen = plan.items.filter { selection.contains($0.id) }
-        guard isTV else { return chosen }
+        let chosen = plan.items.filter { selection.contains($0.id) }.map(resolved)
+        // Bonus features go last, so the episodes or movie are ready first.
+        let ordered = chosen.filter { $0.bonus == nil } + chosen.filter { $0.bonus != nil }
+        guard isTV else { return ordered }
         let numbers = episodeNumbers
-        return chosen.map { item in
+        return ordered.map { item in
             var item = item
+            guard item.bonus == nil else {
+                item.season = season
+                return item
+            }
             item.season = item.role == .episode && plan.source == .discDB ? item.season ?? season : season
             item.episode = numbers[item.id]
             return item
@@ -114,7 +125,8 @@ final class RipFlowCoordinator {
         return items.compactMap { titleSeconds[$0.id] }.reduce(0, +)
     }
 
-    var audioTracks: [AudioTrack] { queuedItems.first?.title.audioTracks ?? [] }
+    /// The picker applies to the episodes or movie. Bonus features keep all their audio.
+    var audioTracks: [AudioTrack] { queuedItems.first { $0.bonus == nil }?.title.audioTracks ?? [] }
 
     var overallProgress: Double {
         guard !jobs.isEmpty else { return 0 }
@@ -148,6 +160,12 @@ extension RipFlowCoordinator {
         case ripping
         case done(String)
         case error(String)
+    }
+
+    /// How the user asked for a title to be saved, when it differs from the plan.
+    enum SaveChoice: Hashable {
+        case main
+        case bonus(BonusKind)
     }
 
     enum StepState: Equatable {
@@ -232,7 +250,8 @@ extension RipFlowCoordinator {
         let useTracks = selectsAudioTracks && !excludedAudioTracks.isEmpty && !tracks.isEmpty
         let newJobs = RipQueueJob.jobs(
             for: queuedItems, identification: identification, scan: scan, config: config,
-            audioTracks: useTracks ? tracks : nil
+            audioTracks: useTracks ? tracks : nil,
+            isTaken: takenCheck()
         )
         do {
             for job in newJobs { try ripQueue.add(job) }
@@ -273,6 +292,10 @@ extension RipFlowCoordinator {
         identification = nil
         plan = nil
         selection = []
+        saveChoices = [:]
+        bonusNames = [:]
+        ownedBonusNames = []
+        editingBonusID = nil
         excludedAudioTracks = []
         searchResults = []
         isSearching = false
@@ -323,7 +346,7 @@ extension RipFlowCoordinator {
 
 extension RipFlowCoordinator {
     func libraryCopy(for item: DiscPlan.Item) -> LibraryCopy? {
-        guard !libraryCopies.isEmpty, item.role != .playAll, item.role != .duplicate else { return nil }
+        guard !libraryCopies.isEmpty, bonusKind(for: item) == nil, item.role != .playAll, item.role != .duplicate else { return nil }
         var item = item
         if isTV { item.episode = episodeNumbers[item.id] }
         return Library.copy(of: item, isTV: isTV, in: libraryCopies)
@@ -336,6 +359,43 @@ extension RipFlowCoordinator {
 
     func toggle(_ item: DiscPlan.Item) {
         if selection.contains(item.id) { selection.remove(item.id) } else { selection.insert(item.id) }
+    }
+
+    /// Nil means the title is saved as an episode or movie.
+    func bonusKind(for item: DiscPlan.Item) -> BonusKind? {
+        switch saveChoices[item.id] {
+        case .main: nil
+        case .bonus(let kind): kind
+        case nil: item.bonus
+        }
+    }
+
+    func setSaveChoice(_ choice: SaveChoice, for item: DiscPlan.Item) {
+        saveChoices[item.id] = choice
+        selection.insert(item.id)
+    }
+
+    func bonusName(for item: DiscPlan.Item) -> String {
+        bonusNames[item.id] ?? item.name ?? ""
+    }
+
+    func setBonusName(_ name: String, for item: DiscPlan.Item) {
+        bonusNames[item.id] = name
+    }
+
+    func savedBonusName(for item: DiscPlan.Item) -> String {
+        guard let identification else { return "" }
+        return RipQueueJob.bonusName(for: resolved(item), identification: identification)
+    }
+
+    func ownsBonus(_ item: DiscPlan.Item) -> Bool {
+        !ownedBonusNames.isEmpty && ownedBonusNames.contains(savedBonusName(for: item).lowercased())
+    }
+
+    /// Ads for other shows are left out. A trailer counts when it's for this title, or doesn't name another one.
+    func isPromo(_ item: DiscPlan.Item) -> Bool {
+        guard saveChoices[item.id] == nil, item.bonus == .trailer, let name = item.name else { return false }
+        return !["trailer", "teaser", identification?.title ?? "trailer"].contains { name.localizedCaseInsensitiveContains($0) }
     }
 
     func search(_ query: String, tv: Bool?) {
@@ -394,6 +454,20 @@ extension RipFlowCoordinator {
 // MARK: - Private
 
 private extension RipFlowCoordinator {
+    func resolved(_ item: DiscPlan.Item) -> DiscPlan.Item {
+        var item = item
+        item.bonus = bonusKind(for: item)
+        if item.bonus != nil, let name = bonusNames[item.id] { item.name = name }
+        return item
+    }
+
+    /// Bonus names can repeat between discs. Never overwrite a saved file or one still waiting to encode.
+    func takenCheck() -> (RipQueueJob) -> Bool {
+        let past = ((try? ripQueue.read()) ?? []).filter { $0.status != .error && $0.status != .cancelled }
+        let labels = Set(past.map { $0.jobLabel.lowercased() })
+        return { labels.contains($0.jobLabel.lowercased()) || FileManager.default.fileExists(atPath: $0.outputPath) }
+    }
+
     var identifier: DiscIdentifier {
         let queue = ripQueue
         return DiscIdentifier(
@@ -515,17 +589,20 @@ private extension RipFlowCoordinator {
         let identifier = identifier
         let config = config
         libraryCopies = []
+        ownedBonusNames = []
         libraryTask?.cancel()
         libraryTask = Task { [id] in
             var id = id
             if id.isTV { await identifier.fillSeason(&id) }
             let copies = await Library.copies(of: id, season: id.season, config: config)
+            let bonuses = await Library.bonusNames(of: id, season: id.season, config: config)
             guard !Task.isCancelled, identification?.title == id.title, season == id.season, isTV == id.isTV else { return }
             if id.isTV {
                 identification?.episodeNames = id.episodeNames
                 identification?.isNumberingKnown = id.isNumberingKnown
                 startEpisode = id.startEpisode
             }
+            ownedBonusNames = bonuses
             applyLibrary(copies)
         }
     }
@@ -554,6 +631,7 @@ private extension RipFlowCoordinator {
         )
         if !keepSelection {
             selection = Set(plan?.wanted.map(\.id) ?? [])
+            saveChoices = [:]
         }
     }
 
@@ -630,7 +708,7 @@ private extension RipFlowCoordinator {
                     if let failure = failed.first, failed.count == jobs.count {
                         phase = .error(failure.errorMessage ?? "The rip failed.")
                     } else {
-                        let noun = identification?.isTV == true ? "episode" : "title"
+                        let noun = jobs.allSatisfy { EpisodeCode.isCode($0.episode) } ? "episode" : "title"
                         let count = jobs.count - failed.count
                         phase = .done("\(count) \(noun)\(count == 1 ? "" : "s") ripped and queued for encoding")
                     }

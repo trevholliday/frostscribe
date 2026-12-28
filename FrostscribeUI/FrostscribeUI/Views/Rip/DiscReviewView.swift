@@ -19,11 +19,20 @@ struct DiscReviewView: View {
     private var identification: DiscIdentification? { vm.identification }
 
     private var mainItems: [DiscPlan.Item] {
-        (vm.plan?.items ?? []).filter { isMain($0) || vm.selection.contains($0.id) }
+        (vm.plan?.items ?? []).filter { vm.bonusKind(for: $0) == nil && (isMain($0) || vm.selection.contains($0.id)) }
     }
 
+    private var bonusItems: [DiscPlan.Item] {
+        (vm.plan?.items ?? []).filter { vm.bonusKind(for: $0) != nil && (!vm.isPromo($0) || vm.selection.contains($0.id)) }
+    }
+
+    private var newBonusItems: [DiscPlan.Item] { bonusItems.filter { !vm.ownsBonus($0) } }
+
     private var otherItems: [DiscPlan.Item] {
-        (vm.plan?.items ?? []).filter { !isMain($0) && !vm.selection.contains($0.id) }
+        (vm.plan?.items ?? []).filter { item in
+            guard !vm.selection.contains(item.id) else { return false }
+            return vm.bonusKind(for: item) == nil ? !isMain(item) : vm.isPromo(item)
+        }
     }
 
     private var numbers: [Int: Int] { vm.episodeNumbers }
@@ -171,6 +180,14 @@ private extension DiscReviewView {
                 ForEach(mainItems) { row($0) }
             }
 
+            if !bonusItems.isEmpty {
+                Section {
+                    ForEach(bonusItems) { row($0) }
+                } header: {
+                    bonusHeader
+                }
+            }
+
             if !otherItems.isEmpty {
                 Section {
                     DisclosureGroup(isExpanded: $showsSkipped.animation(.smooth)) {
@@ -187,6 +204,26 @@ private extension DiscReviewView {
         .animation(.smooth, value: vm.selection)
         .animation(.smooth, value: vm.plan)
         .animation(.smooth, value: vm.libraryCopies)
+    }
+
+    var bonusHeader: some View {
+        let allAdded = newBonusItems.allSatisfy { vm.selection.contains($0.id) }
+        return HStack {
+            Text("Bonus Features")
+                .font(.headline)
+                .foregroundStyle(.primary)
+            Spacer()
+            if !newBonusItems.isEmpty {
+                Button(allAdded ? "Remove All" : "Add All") {
+                    let ids = newBonusItems.map(\.id)
+                    if allAdded { vm.selection.subtract(ids) } else { vm.selection.formUnion(ids) }
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(FrostTheme.frostCyan)
+                .accessibilityLabel(allAdded ? "Remove all bonus features" : "Add all bonus features")
+            }
+        }
+        .padding(.vertical, 4)
     }
 
     func row(_ item: DiscPlan.Item) -> some View {
@@ -208,7 +245,7 @@ private extension DiscReviewView {
             counts[.playAll].map { "\($0) Play All" },
             counts[.duplicate].map { "\($0) duplicate\($0 == 1 ? "" : "s")" },
             counts[.alternate].map { "\($0) other version\($0 == 1 ? "" : "s")" },
-            counts[.extra].map { "\($0) extra\($0 == 1 ? "" : "s")" },
+            counts[.extra].map { "\($0) other title\($0 == 1 ? "" : "s")" },
             counts[.episode].map { "\($0) unchecked episode\($0 == 1 ? "" : "s")" },
         ].compactMap { $0 }
         return "Also on this disc — " + parts.joined(separator: ", ")
@@ -237,7 +274,7 @@ private extension DiscReviewView {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .keyboardShortcut(.defaultAction)
+            .keyboardShortcut(vm.editingBonusID == nil ? .defaultAction : nil)
             .disabled(vm.queuedItems.isEmpty)
         }
         .padding(.horizontal, 24)
@@ -264,8 +301,14 @@ private extension DiscReviewView {
     }
 
     var selectionSummary: String {
-        let items = vm.queuedItems
-        guard !items.isEmpty else { return "Nothing selected" }
+        let items = vm.queuedItems.filter { $0.bonus == nil }
+        let bonuses = vm.queuedItems.count - items.count
+        let bonusText = bonuses == 0 ? nil : "\(bonuses) bonus feature\(bonuses == 1 ? "" : "s")"
+        guard !items.isEmpty else { return bonusText ?? "Nothing selected" }
+        return [mainSummary(items), bonusText].compactMap { $0 }.joined(separator: " + ")
+    }
+
+    func mainSummary(_ items: [DiscPlan.Item]) -> String {
         guard vm.isTV else { return items.count == 1 ? "Main feature" : "\(items.count) titles" }
         let codes = items.compactMap { item in item.episode.map { String(format: "S%02dE%02d", item.season ?? vm.season, $0) } }
         let range = codes.count > 1 ? "\(codes.first!)–\(codes.last!.suffix(3))" : codes.first ?? ""
@@ -280,6 +323,8 @@ private extension DiscReviewView {
     var ripButtonTitle: String {
         let count = vm.queuedItems.count
         if count == 0, vm.redundantCount > 0 { return "Already in Library" }
+        let bonuses = vm.queuedItems.filter { $0.bonus != nil }.count
+        if bonuses > 0 { return count == 1 ? "Rip Bonus Feature" : "Rip \(count) Titles" }
         if vm.isTV { return count == 1 ? "Rip Episode" : "Rip \(count) Episodes" }
         return count > 1 ? "Rip \(count) Titles" : "Rip Movie"
     }

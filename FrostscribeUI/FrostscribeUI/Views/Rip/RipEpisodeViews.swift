@@ -114,7 +114,7 @@ struct RipJobCard: View {
                     Text([job.episode, statusText].compactMap { $0 }.joined(separator: " · "))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    if job.status == .pending, EpisodeCode.parse(job.episode ?? "") != nil {
+                    if job.status == .pending, EpisodeCode.isCode(job.episode) {
                         Spacer(minLength: 0)
                         Button("Change", action: renumber)
                             .buttonStyle(.borderless)

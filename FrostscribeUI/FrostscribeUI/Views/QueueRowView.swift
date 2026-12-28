@@ -24,7 +24,7 @@ struct QueueRowView: View {
             }
         }
         .contextMenu {
-            if let onRenumber, job.status == .pending, EpisodeCode.parse(job.episode ?? "") != nil {
+            if let onRenumber, job.status == .pending, EpisodeCode.isCode(job.episode) {
                 Button("Change season and episode") { onRenumber(job) }
             }
         }

@@ -23,12 +23,12 @@ public enum DiscPlanner {
         match: DiscDBMatch? = nil
     ) -> DiscPlan {
         if let match, let plan = plan(titles: titles, match: match, isTV: isTV) {
-            return plan
+            return markingBonuses(in: plan, isTV: isTV)
         }
         let items = isTV
             ? tvItems(titles, discType: discType, season: season, startEpisode: startEpisode)
             : movieItems(titles, discType: discType)
-        return DiscPlan(items: items, source: .rules)
+        return markingBonuses(in: DiscPlan(items: items, source: .rules), isTV: isTV)
     }
 
     public static func looksLikeTV(_ titles: [DiscTitle], discType: DiscType) -> Bool {
@@ -42,6 +42,17 @@ public enum DiscPlanner {
 // MARK: - Private
 
 private extension DiscPlanner {
+    /// Extras nobody has labelled are bonus features, unless one is longer than an episode (a double-length finale).
+    static func markingBonuses(in plan: DiscPlan, isTV: Bool) -> DiscPlan {
+        let shortest = plan.items.filter { $0.role == .episode }.map(\.title.durationSeconds).min()
+        var plan = plan
+        for index in plan.items.indices where plan.items[index].role == .extra && plan.items[index].bonus == nil {
+            if isTV, let shortest, plan.items[index].title.durationSeconds > shortest { continue }
+            plan.items[index].bonus = .other
+        }
+        return plan
+    }
+
     static func plan(titles: [DiscTitle], match: DiscDBMatch, isTV: Bool) -> DiscPlan? {
         var unclaimed = match.titles
         let items = titles.map { title -> DiscPlan.Item in
@@ -56,6 +67,8 @@ private extension DiscPlanner {
                 return DiscPlan.Item(title: title, role: isTV ? .extra : .feature, name: entry.name)
             case .playAll:
                 return DiscPlan.Item(title: title, role: .playAll, name: entry.name)
+            case .bonus(let kind):
+                return DiscPlan.Item(title: title, role: .extra, name: entry.name, bonus: kind)
             case .extra:
                 return DiscPlan.Item(title: title, role: .extra, name: entry.name)
             }
