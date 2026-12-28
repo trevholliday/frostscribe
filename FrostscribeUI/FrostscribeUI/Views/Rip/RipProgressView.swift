@@ -36,6 +36,10 @@ struct RipProgressView: View {
                     Text("\(Int(vm.overallProgress * 100))%")
                         .monospacedDigit()
                         .contentTransition(.numericText())
+                    if let seconds = vm.ripSecondsLeft {
+                        Text(TimeLeft.text(seconds))
+                            .monospacedDigit()
+                    }
                     Spacer()
                     if !vm.ripMessage.isEmpty {
                         Text(vm.ripMessage).lineLimit(1).truncationMode(.middle)

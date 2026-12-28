@@ -20,6 +20,9 @@ public enum DiscType: String, Codable, Sendable, CaseIterable {
         }
     }
 
+    /// True for Blu-ray and UHD, which share a disc layout.
+    public var isBluray: Bool { self == .bluray || self == .uhd }
+
     public var displayName: String {
         switch self {
         case .dvd:     return "DVD"

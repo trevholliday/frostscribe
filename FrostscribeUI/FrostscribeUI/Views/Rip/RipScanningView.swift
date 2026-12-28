@@ -1,4 +1,5 @@
 import SwiftUI
+import FrostscribeCore
 
 struct RipScanningView: View {
 
@@ -12,8 +13,12 @@ struct RipScanningView: View {
                 .symbolEffect(.pulse, options: .repeating)
                 .accessibilityHidden(true)
 
-            Text("Reading the disc")
-                .font(.title.bold())
+            VStack(spacing: 6) {
+                Text("Reading the disc")
+                    .font(.title.bold())
+                    .accessibilityAddTraits(.isHeader)
+                timeLeft
+            }
 
             VStack(alignment: .leading, spacing: 14) {
                 step("Scanning titles", vm.steps.read)
@@ -42,34 +47,64 @@ struct RipScanningView: View {
 // MARK: - Private
 
 private extension RipScanningView {
+    var titlesAreRead: Bool {
+        if case .done = vm.steps.read { true } else { false }
+    }
+
+    var timeLeft: some View {
+        TimelineView(.periodic(from: vm.scanStartedAt ?? .now, by: 1)) { context in
+            let elapsed = context.date.timeIntervalSince(vm.scanStartedAt ?? context.date)
+            Text(titlesAreRead ? "Almost done" : TimeLeft.scanText(elapsed: elapsed, expected: vm.expectedScanSeconds))
+                .font(.title3)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        }
+    }
+
     func step(_ title: String, _ state: RipFlowCoordinator.StepState) -> some View {
         HStack(spacing: 12) {
-            Group {
+            ZStack {
                 switch state {
                 case .waiting:
-                    Image(systemName: "circle.dotted").foregroundStyle(.tertiary)
+                    Image(systemName: "circle.dotted").foregroundStyle(.tertiary).transition(.opacity)
                 case .working:
-                    ProgressView().controlSize(.small)
+                    Spinner().transition(.opacity)
                 case .done:
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).transition(.opacity)
                 case .missed:
-                    Image(systemName: "minus.circle").foregroundStyle(.secondary)
+                    Image(systemName: "minus.circle").foregroundStyle(.secondary).transition(.opacity)
                 }
             }
-            .frame(width: 20)
-            .transition(.scale.combined(with: .opacity))
+            .frame(width: 20, height: 20)
 
             Text(title)
                 .foregroundStyle(state == .waiting ? .secondary : .primary)
+                .fixedSize()
 
             Spacer()
 
             if case .done(let detail) = state {
-                Text(detail).foregroundStyle(.secondary).lineLimit(1)
+                Text(detail).foregroundStyle(.secondary).lineLimit(1).transition(.opacity)
             } else if case .missed(let detail) = state {
-                Text(detail).foregroundStyle(.tertiary).lineLimit(1)
+                Text(detail).foregroundStyle(.tertiary).lineLimit(1).transition(.opacity)
             }
         }
         .font(.body)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Drawn in SwiftUI because ProgressView is an AppKit view here, and it slides into place when it appears mid-animation.
+private struct Spinner: View {
+    var body: some View {
+        TimelineView(.animation) { context in
+            let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9
+            Circle()
+                .trim(from: 0, to: 0.7)
+                .stroke(FrostTheme.frostCyan, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .rotationEffect(.degrees(turn * 360))
+        }
+        .frame(width: 14, height: 14)
+        .accessibilityLabel("In progress")
     }
 }

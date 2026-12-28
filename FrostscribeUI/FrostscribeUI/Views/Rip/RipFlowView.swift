@@ -91,9 +91,7 @@ private extension RipFlowView {
 
 private extension AnyTransition {
     static var phase: AnyTransition {
-        .asymmetric(
-            insertion: .opacity.combined(with: .scale(scale: 0.98)).combined(with: .offset(y: 8)),
-            removal: .opacity
-        )
+        // Fade only. Lists, steppers, and progress bars are AppKit views, and they jump when a transition moves or scales them.
+        .opacity
     }
 }

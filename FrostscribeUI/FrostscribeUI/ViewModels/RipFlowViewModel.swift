@@ -8,6 +8,8 @@ final class RipFlowCoordinator {
     private(set) var phase: Phase = .idle
     private(set) var steps = ScanSteps()
     private(set) var scanMessage = ""
+    private(set) var scanStartedAt: Date?
+    private(set) var expectedScanSeconds: Double?
 
     private(set) var scan: DiscScanResult?
     private(set) var identification: DiscIdentification?
@@ -30,7 +32,7 @@ final class RipFlowCoordinator {
     private(set) var jobs: [RipQueueJob] = []
     private(set) var ripProgress = 0
     private(set) var ripMessage = ""
-    private(set) var ripEstimate: RipEstimate?
+    private(set) var ripSecondsLeft: Double?
     private(set) var mediaDetails: MediaDetails?
     private(set) var backdropURLs: [URL] = []
 
@@ -44,6 +46,8 @@ final class RipFlowCoordinator {
     private var searchTask: Task<Void, Never>?
     private var libraryTask: Task<Void, Never>?
     private var jobIds: [String] = []
+    private var titleSeconds: [Int: Double] = [:]
+    private var jobSeconds: [String: Double] = [:]
     @ObservationIgnored private var suppressReplan = false
 
     var isTMDBConfigured: Bool { !config.tmdbApiKey.isEmpty }
@@ -103,11 +107,10 @@ final class RipFlowCoordinator {
         return (plan?.items ?? []).filter { libraryCopy(for: $0)?.isWorthReplacing(with: scan.discType) == true }.count
     }
 
-    var selectionEstimate: RipEstimate? {
-        guard let scan, !queuedItems.isEmpty else { return nil }
-        let store = RipHistoryStore(appSupportURL: ConfigManager.appSupportURL)
-        let bytes = queuedItems.map(\.title.sizeBytes).reduce(0, +)
-        return RipEstimator(store: store).estimate(discType: scan.discType, sizeBytes: bytes)
+    var selectionSeconds: Double? {
+        let items = queuedItems
+        guard !items.isEmpty else { return nil }
+        return items.compactMap { titleSeconds[$0.id] }.reduce(0, +)
     }
 
     var audioTracks: [AudioTrack] { queuedItems.first?.title.audioTracks ?? [] }
@@ -198,6 +201,7 @@ extension RipFlowCoordinator {
         guard phase == .idle else { return }
         phase = .scanning
         steps = ScanSteps(read: .working, fingerprint: .working, lookup: .waiting)
+        scanStartedAt = .now
         task = Task { await scanAndIdentify() }
     }
 
@@ -205,6 +209,11 @@ extension RipFlowCoordinator {
         config = (try? configLoader.load()) ?? config
         self.scan = scan
         self.identification = identification
+        let estimator = Self.ripEstimator
+        titleSeconds = Dictionary(
+            scan.titles.map { ($0.number, estimator.estimate(discType: scan.discType, sizeBytes: $0.sizeBytes).seconds) },
+            uniquingKeysWith: { first, _ in first }
+        )
         withoutReplanning {
             isTV = identification.isTV
             season = identification.season
@@ -236,7 +245,6 @@ extension RipFlowCoordinator {
         }
         jobIds = newJobs.map(\.id)
         jobs = newJobs
-        ripEstimate = selectionEstimate
         phase = .ripping
         task = Task { await pollRips() }
         loadArtwork()
@@ -257,6 +265,8 @@ extension RipFlowCoordinator {
         phase = .idle
         steps = ScanSteps()
         scanMessage = ""
+        scanStartedAt = nil
+        expectedScanSeconds = nil
         scan = nil
         identification = nil
         plan = nil
@@ -268,7 +278,9 @@ extension RipFlowCoordinator {
         jobIds = []
         ripProgress = 0
         ripMessage = ""
-        ripEstimate = nil
+        ripSecondsLeft = nil
+        titleSeconds = [:]
+        jobSeconds = [:]
         mediaDetails = nil
         backdropURLs = []
     }
@@ -391,7 +403,20 @@ private extension RipFlowCoordinator {
             return
         }
         let identifier = identifier
+        let started = scanStartedAt
+        let history = ScanHistoryStore(appSupportURL: ConfigManager.appSupportURL)
         let fingerprintTask = Task.detached { await identifier.fingerprint() }
+        // These finish long before MakeMKV does, so show them as they arrive.
+        Task {
+            let expected = await Task.detached {
+                await DiscVolume.waitForMount().flatMap { history.expectedSeconds(isBluray: $0.isBluray) }
+            }.value
+            if isScanning(since: started) { expectedScanSeconds = expected }
+        }
+        Task {
+            let fingerprint = await fingerprintTask.value
+            if isScanning(since: started) { showFingerprint(fingerprint) }
+        }
 
         let scanResult: DiscScanResult
         do {
@@ -417,17 +442,48 @@ private extension RipFlowCoordinator {
             return
         }
         steps.read = .done("\(scanResult.titles.count) titles")
+        if let started {
+            try? history.record(seconds: Date.now.timeIntervalSince(started), isBluray: scanResult.discType.isBluray)
+        }
 
         let fingerprint = await fingerprintTask.value
-        steps.fingerprint = fingerprint?.match != nil
-            ? .done("Found on TheDiscDB")
-            : .missed(fingerprint == nil ? "Disc not mounted" : "Not in TheDiscDB")
+        guard !Task.isCancelled else { return }
+        showFingerprint(fingerprint)
         steps.lookup = .working
 
         let result = await identifier.identify(scan: scanResult, fingerprint: fingerprint)
         guard !Task.isCancelled else { return }
         steps.lookup = result.tmdbId != nil ? .done(result.title) : .missed("No match")
         present(scan: scanResult, identification: result)
+    }
+
+    static var ripEstimator: RipEstimator {
+        RipEstimator(store: RipHistoryStore(appSupportURL: ConfigManager.appSupportURL))
+    }
+
+    /// False once the scan that started at `date` was cancelled or replaced.
+    func isScanning(since date: Date?) -> Bool {
+        phase == .scanning && scanStartedAt == date
+    }
+
+    func showFingerprint(_ fingerprint: DiscIdentifier.Fingerprint?) {
+        steps.fingerprint = if let match = fingerprint?.match {
+            .done(match.title)
+        } else {
+            .missed(fingerprint == nil ? "Disc not mounted" : "Not listed")
+        }
+    }
+
+    func updateRipSecondsLeft() {
+        let missing = jobs.filter { jobSeconds[$0.id] == nil }
+        if !missing.isEmpty {
+            let estimator = Self.ripEstimator
+            for job in missing {
+                let type = DiscType(rawValue: job.discType) ?? .unknown
+                jobSeconds[job.id] = estimator.estimate(discType: type, sizeBytes: job.titleSizeBytes).seconds
+            }
+        }
+        ripSecondsLeft = TimeLeft.seconds(for: jobs, estimates: jobSeconds, activeProgress: ripProgress)
     }
 
     func identityChanged() {
@@ -534,6 +590,7 @@ private extension RipFlowCoordinator {
             }
             if let all = try? ripQueue.read() {
                 jobs = jobIds.compactMap { id in all.first { $0.id == id } }
+                updateRipSecondsLeft()
                 if !jobs.isEmpty, jobs.allSatisfy({ !$0.isActive }) {
                     let failed = jobs.filter { $0.status == .error }
                     if let failure = failed.first, failed.count == jobs.count {

@@ -220,8 +220,8 @@ private extension DiscReviewView {
                 Text(selectionSummary)
                     .font(.headline)
                     .contentTransition(.numericText())
-                if let estimate = vm.selectionEstimate {
-                    Text("\(sizeSummary) · \(estimate.formattedMinutes) to rip")
+                if let seconds = vm.selectionSeconds {
+                    Text("\(sizeSummary) · about \(TimeLeft.duration(seconds)) to rip")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
