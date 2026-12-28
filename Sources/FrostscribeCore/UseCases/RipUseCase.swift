@@ -70,7 +70,7 @@ public final class RipUseCase: Sendable {
 
         let progressJob = ProgressJobRef(base: ripJob)
 
-        // Intercept messages to surface them in status.json for the UI
+        // Intercept messages to surface them in the status file for the UI
         let wrappedMessage: @Sendable (String) -> Void = { msg in
             progressJob.update(message: msg)
             try? self.status.write(status: .ripping, job: progressJob.job)
@@ -94,13 +94,21 @@ public final class RipUseCase: Sendable {
             }
         }
 
-        try await runner.rip(
-            titleNumber: input.titleNumber,
-            to: tempDir,
-            onMessage: wrappedMessage,
-            onProgress: { _ in }   // progress now driven by file size above
-        )
+        do {
+            try await runner.rip(
+                titleNumber: input.titleNumber,
+                to: tempDir,
+                onMessage: wrappedMessage,
+                onProgress: { _ in }   // progress now driven by file size above
+            )
+        } catch {
+            // Without this, a failed or stopped rip keeps writing its old progress over the next one's.
+            sizePoller.cancel()
+            await sizePoller.value
+            throw error
+        }
         sizePoller.cancel()
+        await sizePoller.value
 
         // Verify the rip produced a reasonable amount of data.
         // makemkvcon exits 0 even on partial rips caused by disc read errors,

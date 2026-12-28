@@ -73,7 +73,7 @@ By default, Frostscribe is an interactive tool designed for a person who is sitt
 │      (ripping)      (encoding)    (metadata)                │
 │          │              │                                    │
 │          ▼              ▼                                    │
-│      status.json    queue.json                               │
+│      rip_status.json    queue.json                           │
 │          │              │                                    │
 │          ▼              ▼                                    │
 │         NAS / Local Media Library                            │
@@ -205,7 +205,7 @@ The heart of the application. Contains all business logic with zero UI dependenc
 - `MediaServer.swift` — enum defining supported media servers (`jellyfin`, `plex`, `kodi`) and their output path formatting rules.
 
 **Models/**
-- `RipJob.swift` — represents an active or completed rip operation. Written to `status.json` during ripping.
+- `RipJob.swift` — represents an active or completed rip operation. Written to `rip_status.json` during ripping.
 - `EncodeJob.swift` — represents a single entry in the encode queue (`queue.json`). Has states: `pending`, `encoding`, `done`, `error`.
 - `DiscTitle.swift` — represents a single title found on a disc during the MakeMKV scan phase. Contains title number, duration, chapter count, file size, filename, video resolution, subtitle count, order weight, and a list of `AudioTrack` values.
 - `DiscScanResult.swift` — top-level value type returned by a disc scan: title list, disc name, disc type.
@@ -218,7 +218,7 @@ The heart of the application. Contains all business logic with zero UI dependenc
 Protocol abstractions that decouple callers from concrete implementations. All services and runners conform to their respective protocol, enabling injection and stub-based testing without touching real discs, files, or processes.
 
 - `QueueManaging.swift` — read, add, and update encode jobs in `queue.json`.
-- `StatusManaging.swift` — read and write rip status to `status.json`.
+- `StatusManaging.swift` — read and write rip status to `rip_status.json`.
 - `NotificationServing.swift` — request notification authorization and send notifications.
 - `MakeMKVRunning.swift` — async scan and rip operations. Default no-op `scan()` extension provided.
 - `HandBrakeRunning.swift` — async encode operation.
@@ -228,7 +228,7 @@ Protocol abstractions that decouple callers from concrete implementations. All s
 - `RipUseCase.swift` — orchestrates the core rip flow: writes `.ripping` status, calls the runner, finds the output MKV, ejects the disc, adds the encode job to the queue, and resets status to `.idle` via `defer`. Accepts all dependencies as protocol types so it can be tested with stubs. `RipCommand` is presentation-only; all rip business logic lives here.
 
 **Services/**
-- `StatusManager.swift` — atomic read/write of `status.json`. Maintains history of completed jobs (last 20). Written atomically using a temp file + rename to prevent corruption.
+- `StatusManager.swift` — atomic read/write of `rip_status.json`. Maintains history of completed jobs (last 20). Written atomically using a temp file + rename to prevent corruption.
 - `QueueManager.swift` — atomic read/write of `queue.json`. Provides methods to add jobs, update progress, mark complete, and read active jobs. Uses file locking to prevent the CLI and worker from writing simultaneously.
 - `NotificationService.swift` — sends macOS native notifications (via `UserNotifications` framework) when a rip or encode completes. Requires no external service.
 - `TMDBClient.swift` — HTTP client for TMDB API v3. Performs multi-search (auto-detects movie vs TV), fetches season episode counts. Gracefully no-ops if a key is not configured.
@@ -259,7 +259,7 @@ The interactive command line tool. Imports `FrostscribeCore` for all business lo
 **Commands/**
 - `InitCommand.swift` — first-time setup wizard. Detects HandBrakeCLI and MakeMKV at startup and offers to install HandBrakeCLI via Homebrew (streaming live output). MakeMKV must be downloaded manually from makemkv.com. Prompts for all config fields including notifications and audio track selection.
 - `RipCommand.swift` — the primary interactive rip flow. Scans the disc, presents titles, queries TMDB, prompts user for confirmation, rips the selected title, and adds it to the encode queue.
-- `StatusCommand.swift` — reads `status.json` and `queue.json` and prints a formatted summary.
+- `StatusCommand.swift` — reads `rip_status.json` and `queue.json` and prints a formatted summary.
 - `QueueCommand.swift` — displays the encode queue with progress bars.
 - `WorkerCommand.swift` — manages the launchd encode worker agent. Subcommands: `start`, `stop`, `restart`, `status`.
 
@@ -281,7 +281,7 @@ A macOS SwiftUI menu bar application packaged as a proper `.app` bundle via an X
 - `MenuBarView.swift` — the popover that appears when the user clicks the icon. Shows rip status, encode queue, and a footer with "Rip Disc", Settings, and version string.
 
 **ViewModels/**
-- `StatusViewModel.swift` — `@MainActor @Observable` class that polls `status.json` every 3 seconds.
+- `StatusViewModel.swift` — `@MainActor @Observable` class that polls `rip_status.json` every 3 seconds.
 - `QueueViewModel.swift` — `@MainActor @Observable` class that polls `queue.json` every 3 seconds.
 - `RipFlowViewModel.swift` — `@MainActor @Observable` state machine that drives the GUI rip flow. `phase` enum covers: `idle`, `scanning`, `titleSelection`, `mediaType`, `tmdbSearch`, `tvEpisode`, `audioTrackSelection`, `confirmation`, `ripping`, `done`, `error`. Owns all async Tasks; `reset()` cancels them. Computes `ripEstimate` (via `RipEstimator`) when entering the confirmation phase and exposes `estimatedSecondsRemaining` during ripping.
 - `NavigationCoordinator.swift` — `@MainActor @Observable` class shared between the menu bar popover and the main window. Holds `selectedSection: AppSection?` which drives which panel is visible. `AppSection` covers `rip`, `ripJob`, `encodeQueue`, `history`, `logs`, `settings`.
@@ -402,7 +402,7 @@ MakeMKVRunner.rip(titleNum, destDir)
     → runs: makemkvcon -r mkv disc:0 <n> <dir>
     → streams progress via pipe
     → falls back to disk-size polling if PRGV lines absent
-    → updates status.json every 1 second
+    → updates rip_status.json every 1 second
     │
     ▼
 DiscEjector.eject()
@@ -458,7 +458,7 @@ Loop continues
 
 All state files live at `~/Library/Application Support/Frostscribe/`.
 
-### status.json
+### rip_status.json
 
 Written by the rip flow. Read by the CLI status command and the menu bar app.
 

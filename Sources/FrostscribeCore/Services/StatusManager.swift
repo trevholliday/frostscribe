@@ -22,10 +22,13 @@ public final class StatusManager: StatusManaging, Sendable {
         }
     }
 
+    public static let fileName = "rip_status.json"
+
     private let fileURL: URL
+    private let lock = NSLock()
 
     public init(appSupportURL: URL) {
-        self.fileURL = appSupportURL.appending(path: "status.json")
+        self.fileURL = appSupportURL.appending(path: Self.fileName)
     }
 
     public func read() throws -> StatusFile {
@@ -37,6 +40,8 @@ public final class StatusManager: StatusManaging, Sendable {
     }
 
     public func write(status: RipperStatus, job: RipJob? = nil) throws {
+        lock.lock()
+        defer { lock.unlock() }
         let existing = (try? read()) ?? StatusFile(status: .idle, updatedAt: .now, currentJob: nil, history: [])
         var history = existing.history
 

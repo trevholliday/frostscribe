@@ -49,7 +49,8 @@ public final class RipQueueManager: RipQueueManaging, @unchecked Sendable {
     public func markCancelled(id: String) throws {
         try lock.withLock {
             var jobs = try _read()
-            guard let index = jobs.firstIndex(where: { $0.id == id }) else { return }
+            // Titles that already finished stay finished when the rest of the disc is stopped.
+            guard let index = jobs.firstIndex(where: { $0.id == id }), jobs[index].isActive else { return }
             jobs[index].status = .cancelled
             try _write(jobs)
         }

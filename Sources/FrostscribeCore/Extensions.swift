@@ -76,9 +76,9 @@ extension Date {
 
 extension Data {
     func writeAtomically(to url: URL) throws {
-        let tmp = url.deletingLastPathComponent().appending(path: "\(url.lastPathComponent).tmp")
-        try write(to: tmp, options: .atomic)
-        _ = try FileManager.default.replaceItemAt(url, withItemAt: tmp)
+        // Foundation picks a unique temporary name. With one shared name, simultaneous writers swapped the
+        // same two files and locked each other up inside the kernel, freezing the worker.
+        try write(to: url, options: .atomic)
     }
 }
 

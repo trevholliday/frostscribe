@@ -1,7 +1,7 @@
 import Foundation
 import FrostscribeCore
 
-/// Watches the frostscribe app-support directory for changes to status.json and queue.json
+/// Watches the frostscribe app-support directory for changes to rip_status.json and queue.json
 /// using a DispatchSource VNODE watch on the directory. Atomic writes (replaceItemAt) change
 /// the inode, so we watch the directory rather than individual file descriptors.
 // @unchecked Sendable: mutable state (source, fd, mtimes) is only ever touched
@@ -50,7 +50,7 @@ final class AppSupportWatcher: @unchecked Sendable {
     }
 
     private func handleEvent() {
-        let statusURL = dirURL.appending(path: "status.json")
+        let statusURL = dirURL.appending(path: StatusManager.fileName)
         let queueURL  = dirURL.appending(path: "queue.json")
 
         let statusMTime = mtime(of: statusURL)
