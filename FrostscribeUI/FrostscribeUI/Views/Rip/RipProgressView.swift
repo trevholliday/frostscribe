@@ -28,7 +28,7 @@ struct RipProgressView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
                 Color.clear
-                    .frame(height: HeaderScroll.expandedHeight)
+                    .frame(height: HeaderScroll.expandedHeight + HeaderScroll.posterHang - 8)
                     .onGeometryChange(for: CGFloat.self) { -$0.frame(in: .scrollView(axis: .vertical)).minY } action: {
                         scroll.update($0)
                     }

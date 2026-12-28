@@ -15,6 +15,8 @@ final class HeaderScroll {
 
     static let expandedHeight: CGFloat = 340
     static let compactHeight: CGFloat = 132
+    /// How far the poster hangs below the header.
+    static let posterHang: CGFloat = 48
 
     private(set) var offset: CGFloat = 0
 
@@ -48,11 +50,10 @@ struct RipHero: View {
     }
 
     var body: some View {
-        let t = scroll.collapse
+        let t = scroll.collapse, posterWidth = blend(148, 54, t)
         HStack(alignment: .bottom, spacing: blend(22, 14, t)) {
-            PosterImage(url: vm.identification?.posterURL)
-                .frame(width: blend(128, 44, t), height: blend(192, 66, t))
-                .shadow(color: .black.opacity(0.5), radius: blend(16, 5, t), y: blend(8, 2, t))
+            // Holds the poster's place. The poster itself is drawn on top, past the header's edge.
+            Color.clear.frame(width: posterWidth, height: 1)
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(vm.identification?.title ?? "Ripping")
@@ -80,10 +81,18 @@ struct RipHero: View {
         .padding(.bottom, blend(22, 8, t))
         .frame(maxWidth: .infinity)
         .frame(height: scroll.height, alignment: .bottom)
-        .background(alignment: .top) { Backdrops(urls: backdrops, collapse: t) }
-        .clipped()
+        .background(alignment: .top) { Backdrops(urls: backdrops, collapse: t).clipped() }
         .overlay(alignment: .bottom) {
-            Rectangle().fill(.white.opacity(0.12 * Double(max(t * 4 - 3, 0)))).frame(height: 1)
+            Rectangle().fill(.white.opacity(0.14)).frame(height: 1)
+        }
+        .background { Rectangle().fill(.black).shadow(color: .black.opacity(0.45), radius: 10, y: 4) }
+        .overlay(alignment: .bottomLeading) {
+            PosterImage(url: vm.identification?.posterURL)
+                .frame(width: posterWidth, height: posterWidth * 1.5)
+                .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
+                .shadow(color: .black.opacity(0.6), radius: blend(22, 9, t), y: blend(14, 5, t))
+                .padding(.leading, 28)
+                .offset(y: blend(HeaderScroll.posterHang, 14, t))
         }
         // Wheel and trackpad scrolling over the header still moves the page.
         .allowsHitTesting(false)
@@ -146,7 +155,7 @@ private struct Backdrops: View {
             LinearGradient(
                 stops: [.init(color: .black.opacity(0.15), location: 0),
                         .init(color: FrostTheme.background.opacity(0.55), location: 0.55),
-                        .init(color: FrostTheme.background, location: 1)],
+                        .init(color: FrostTheme.background.opacity(0.82), location: 1)],
                 startPoint: .top, endPoint: .bottom
             )
             FrostTheme.background.opacity(0.35 * Double(collapse))
