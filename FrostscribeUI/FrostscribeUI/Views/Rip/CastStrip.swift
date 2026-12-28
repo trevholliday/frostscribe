@@ -19,7 +19,7 @@ struct CastStrip: View {
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 18) {
                     ForEach(Array(cast.enumerated()), id: \.offset) { _, member in
-                        person(member)
+                        person(member).edgeMorph()
                     }
                 }
                 .padding(.horizontal, 28)
@@ -80,5 +80,16 @@ struct RipSectionTitle: View {
             .font(.title2.bold())
             .padding(.horizontal, 28)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+extension View {
+    /// Shrinks and fades items as they slide off either end of a horizontal strip.
+    func edgeMorph() -> some View {
+        scrollTransition(axis: .horizontal) { content, phase in
+            content
+                .opacity(phase.isIdentity ? 1 : 0.35)
+                .scaleEffect(phase.isIdentity ? 1 : 0.86)
+        }
     }
 }
