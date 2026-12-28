@@ -1,6 +1,6 @@
 import Foundation
 
-public struct RipQueueJob: Codable, Identifiable, Sendable {
+public struct RipQueueJob: Codable, Equatable, Identifiable, Sendable {
     public enum Status: String, Codable, Sendable {
         case pending
         case ripping

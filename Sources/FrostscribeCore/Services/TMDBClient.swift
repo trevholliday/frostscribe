@@ -10,11 +10,22 @@ public final class TMDBClient: Sendable {
         public var number: Int
         public var name: String
         public var runtimeMinutes: Int?
+        public var overview: String
+        public var airDate: String?      // "2011-10-12"
+        public var stillURL: URL?
+        public var guestStars: [MediaDetails.CastMember]
 
-        public init(number: Int, name: String, runtimeMinutes: Int? = nil) {
+        public init(
+            number: Int, name: String, runtimeMinutes: Int? = nil, overview: String = "",
+            airDate: String? = nil, stillURL: URL? = nil, guestStars: [MediaDetails.CastMember] = []
+        ) {
             self.number = number
             self.name = name
             self.runtimeMinutes = runtimeMinutes
+            self.overview = overview
+            self.airDate = airDate
+            self.stillURL = stillURL
+            self.guestStars = guestStars
         }
     }
 
@@ -87,10 +98,13 @@ public final class TMDBClient: Sendable {
     public func details(id: Int, mediaType: MediaType) async throws -> MediaDetails {
         guard isConfigured else { return MediaDetails() }
         let type = mediaType == .movie ? "movie" : "tv"
-        let append = mediaType == .movie ? "credits,release_dates" : "credits,content_ratings"
+        let append = mediaType == .movie ? "credits,release_dates" : "aggregate_credits,credits,content_ratings"
         let url = URL(string: "https://api.themoviedb.org/3/\(type)/\(id)?api_key=\(apiKey)&language=en-US&append_to_response=\(append)")!
         let (data, _) = try await URLSession.shared.data(for: URLRequest(url: url))
+        return Self.details(from: data, mediaType: mediaType)
+    }
 
+    static func details(from data: Data, mediaType: MediaType) -> MediaDetails {
         if mediaType == .movie {
             guard let r = try? JSONDecoder().decode(MovieDetailResponse.self, from: data) else { return MediaDetails() }
             let usRelease = r.releaseDates?.results.first(where: { $0.iso31661 == "US" })?
@@ -109,7 +123,10 @@ public final class TMDBClient: Sendable {
                 genres: r.genres.map(\.name),
                 releaseDate: releaseDate.map { "\($0) (US)" },
                 certification: cert.flatMap { $0.isEmpty ? nil : $0 },
-                crew: crew
+                crew: crew,
+                cast: Self.cast(r.credits?.cast ?? []),
+                year: r.releaseDate.map { String($0.prefix(4)) },
+                posterURL: Self.imageURL(r.posterPath, size: "w500")
             )
         } else {
             guard let r = try? JSONDecoder().decode(TVDetailResponse.self, from: data) else { return MediaDetails() }
@@ -127,7 +144,25 @@ public final class TMDBClient: Sendable {
                 genres: r.genres.map(\.name),
                 releaseDate: nil,
                 certification: cert.flatMap { $0.isEmpty ? nil : $0 },
-                crew: crew
+                crew: crew,
+                cast: Self.cast(r.aggregateCredits?.cast ?? r.credits?.cast ?? []),
+                year: r.firstAirDate.map { String($0.prefix(4)) },
+                posterURL: Self.imageURL(r.posterPath, size: "w500")
+            )
+        }
+    }
+
+    private static func imageURL(_ path: String?, size: String) -> URL? {
+        path.flatMap { URL(string: "https://image.tmdb.org/t/p/\(size)\($0)") }
+    }
+
+    /// Billing order, best known first.
+    private static func cast(_ entries: [CastEntry], limit: Int = 20) -> [MediaDetails.CastMember] {
+        entries.sorted { ($0.order ?? .max) < ($1.order ?? .max) }.prefix(limit).map {
+            MediaDetails.CastMember(
+                name: $0.name,
+                character: $0.character ?? $0.roles?.first?.character ?? "",
+                photoURL: imageURL($0.profilePath, size: "w185")
             )
         }
     }
@@ -138,9 +173,18 @@ public final class TMDBClient: Sendable {
         guard isConfigured else { return [] }
         let url = URL(string: "https://api.themoviedb.org/3/tv/\(tvId)/season/\(season)?api_key=\(apiKey)&language=en-US")!
         let (data, _) = try await URLSession.shared.data(for: URLRequest(url: url))
+        return try Self.episodes(from: data)
+    }
+
+    static func episodes(from data: Data) throws -> [Episode] {
         let response = try JSONDecoder().decode(SeasonResponse.self, from: data)
         return (response.episodes ?? []).map {
-            Episode(number: $0.episodeNumber, name: $0.name ?? "", runtimeMinutes: $0.runtime)
+            Episode(
+                number: $0.episodeNumber, name: $0.name ?? "", runtimeMinutes: $0.runtime,
+                overview: $0.overview ?? "", airDate: $0.airDate,
+                stillURL: imageURL($0.stillPath, size: "w780"),
+                guestStars: cast($0.guestStars ?? [], limit: 12)
+            )
         }
     }
 
@@ -188,9 +232,16 @@ public final class TMDBClient: Sendable {
             var episodeNumber: Int
             var name: String?
             var runtime: Int?
+            var overview: String?
+            var airDate: String?
+            var stillPath: String?
+            var guestStars: [CastEntry]?
             enum CodingKeys: String, CodingKey {
                 case episodeNumber = "episode_number"
-                case name, runtime
+                case name, runtime, overview
+                case airDate = "air_date"
+                case stillPath = "still_path"
+                case guestStars = "guest_stars"
             }
         }
     }
@@ -199,7 +250,22 @@ public final class TMDBClient: Sendable {
 
     private struct Genre: Decodable { var name: String }
     private struct CrewEntry: Decodable { var name: String; var job: String }
-    private struct Credits: Decodable { var crew: [CrewEntry] }
+    private struct Credits: Decodable { var crew: [CrewEntry]; var cast: [CastEntry]? }
+    private struct AggregateCredits: Decodable { var cast: [CastEntry] }
+
+    /// `character` comes with a movie or a single episode, `roles` with a whole series.
+    private struct CastEntry: Decodable {
+        var name: String
+        var character: String?
+        var roles: [Role]?
+        var profilePath: String?
+        var order: Int?
+        enum CodingKeys: String, CodingKey {
+            case name, character, roles, order
+            case profilePath = "profile_path"
+        }
+        struct Role: Decodable { var character: String? }
+    }
 
     private struct MovieDetailResponse: Decodable {
         var tagline: String?
@@ -208,8 +274,12 @@ public final class TMDBClient: Sendable {
         var genres: [Genre]
         var releaseDates: ReleaseDatesWrapper?
         var credits: Credits?
+        var releaseDate: String?
+        var posterPath: String?
         enum CodingKeys: String, CodingKey {
             case tagline, overview, runtime, genres
+            case releaseDate = "release_date"
+            case posterPath = "poster_path"
             case releaseDates = "release_dates"
             case credits
         }
@@ -246,8 +316,14 @@ public final class TMDBClient: Sendable {
         var createdBy: [Creator]?
         var contentRatings: ContentRatingsWrapper?
         var credits: Credits?
+        var aggregateCredits: AggregateCredits?
+        var firstAirDate: String?
+        var posterPath: String?
         enum CodingKeys: String, CodingKey {
             case tagline, overview, genres, credits
+            case aggregateCredits = "aggregate_credits"
+            case firstAirDate = "first_air_date"
+            case posterPath = "poster_path"
             case episodeRunTime = "episode_run_time"
             case createdBy = "created_by"
             case contentRatings = "content_ratings"

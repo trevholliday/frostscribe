@@ -9,6 +9,7 @@ public final class RipQueueManager: RipQueueManaging, @unchecked Sendable {
 
     private let lock = NSLock()
     private let fileURL: URL
+    private var cache = FileCache<[RipQueueJob]>()
 
     public init(appSupportURL: URL) {
         self.fileURL = appSupportURL.appending(path: "rip_queue.json")
@@ -97,12 +98,12 @@ public final class RipQueueManager: RipQueueManaging, @unchecked Sendable {
 
     private func _read() throws -> [RipQueueJob] {
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return [] }
-        let data = try Data(contentsOf: fileURL)
-        return try JSONDecoder.frostscribe.decode(QueueFile.self, from: data).jobs
+        return try cache.read(fileURL) { try JSONDecoder.frostscribe.decode(QueueFile.self, from: $0).jobs }
     }
 
     private func _write(_ jobs: [RipQueueJob]) throws {
         let data = try JSONEncoder.frostscribe.encode(QueueFile(jobs: jobs))
+        cache.clear()
         try data.writeAtomically(to: fileURL)
     }
 }

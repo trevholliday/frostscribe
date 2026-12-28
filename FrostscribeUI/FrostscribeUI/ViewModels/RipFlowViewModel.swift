@@ -35,6 +35,7 @@ final class RipFlowCoordinator {
     private(set) var ripSecondsLeft: Double?
     private(set) var mediaDetails: MediaDetails?
     private(set) var backdropURLs: [URL] = []
+    private(set) var episodeDetails: [String: TMDBClient.Episode] = [:]
 
     private let configLoader: any ConfigLoading
     private let ripQueue: any RipQueueManaging
@@ -172,6 +173,7 @@ extension RipFlowCoordinator {
               let first = active.first else { return }
         config = (try? configLoader.load()) ?? Config()
         jobIds = active.map(\.id)
+        jobs = active
         identification = DiscIdentification(
             title: first.encodeTitle, year: "", isTV: first.mediaType == RipJob.MediaType.tvshow.rawValue,
             tmdbId: first.tmdbId
@@ -283,6 +285,7 @@ extension RipFlowCoordinator {
         jobSeconds = [:]
         mediaDetails = nil
         backdropURLs = []
+        episodeDetails = [:]
     }
 
     /// Stop the rip in progress, eject the disc, and return to idle.
@@ -299,6 +302,11 @@ extension RipFlowCoordinator {
         if let all = try? ripQueue.read() {
             jobs = jobIds.compactMap { id in all.first { $0.id == id } }
         }
+        loadEpisodeDetails()
+    }
+
+    func episode(for job: RipQueueJob) -> TMDBClient.Episode? {
+        job.episode.flatMap { episodeDetails[$0] }
     }
 
     func ejectDisc() async {
@@ -576,20 +584,46 @@ private extension RipFlowCoordinator {
             async let details = tmdb.details(id: tmdbId, mediaType: type)
             backdropURLs = (try? await backdrops) ?? [id.backdropURL].compactMap { $0 }
             mediaDetails = try? await details
+            if identification?.tmdbId == tmdbId {
+                if identification?.posterURL == nil { identification?.posterURL = mediaDetails?.posterURL }
+                if identification?.year.isEmpty == true { identification?.year = mediaDetails?.year ?? "" }
+            }
+        }
+        loadEpisodeDetails()
+    }
+
+    /// Stills, descriptions, and guest stars for every season the queued jobs belong to.
+    func loadEpisodeDetails() {
+        guard let id = identification, id.isTV, let tmdbId = id.tmdbId, isTMDBConfigured else { return }
+        let missing = jobs.compactMap(\.episode).filter { episodeDetails[$0] == nil }
+        let tmdb = tmdbFactory(config.tmdbApiKey)
+        for season in Set(missing.compactMap { EpisodeCode.parse($0)?.season }) {
+            Task {
+                let episodes = (try? await tmdb.episodes(tvId: tmdbId, season: season)) ?? []
+                guard identification?.tmdbId == tmdbId else { return }
+                for episode in episodes {
+                    episodeDetails[EpisodeCode.formatted(season: season, episode: episode.number)] = episode
+                }
+            }
         }
     }
 
     func pollRips() async {
         let status = StatusManager(appSupportURL: ConfigManager.appSupportURL)
+        let queue = ripQueue
         while !Task.isCancelled {
-            if let file = try? status.read(), file.status == .ripping, let current = file.currentJob {
+            // The queue file holds every past rip, so read it off the main thread.
+            let (file, all) = await Task.detached { (try? status.read(), try? queue.read()) }.value
+            guard !Task.isCancelled else { return }
+            if let file, file.status == .ripping, let current = file.currentJob {
                 var progress = Int(current.progress.replacing("%", with: "")) ?? 0
                 if let item = current.currentItem, item.hasPrefix("Copy complete") { progress = 100 }
-                ripProgress = progress
-                if let item = current.currentItem, !item.isEmpty { ripMessage = item }
+                if progress != ripProgress { ripProgress = progress }
+                if let item = current.currentItem, !item.isEmpty, item != ripMessage { ripMessage = item }
             }
-            if let all = try? ripQueue.read() {
-                jobs = jobIds.compactMap { id in all.first { $0.id == id } }
+            if let all {
+                let latest = jobIds.compactMap { id in all.last { $0.id == id } }
+                if latest != jobs { jobs = latest }
                 updateRipSecondsLeft()
                 if !jobs.isEmpty, jobs.allSatisfy({ !$0.isActive }) {
                     let failed = jobs.filter { $0.status == .error }

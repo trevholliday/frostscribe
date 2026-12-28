@@ -13,60 +13,40 @@ struct RipProgressView: View {
     @Environment(RipFlowCoordinator.self) private var vm
     @State private var renumbering: RipQueueJob?
 
-    private var identification: DiscIdentification? { vm.identification }
+    private var active: RipQueueJob? {
+        vm.jobs.first { $0.status == .ripping } ?? vm.jobs.first { $0.status == .pending }
+    }
 
     var body: some View {
-        VStack(spacing: 0) {
-            DiscHeroHeader(
-                title: identification?.title ?? "Ripping",
-                subtitle: identification?.year ?? "",
-                posterURL: identification?.posterURL,
-                backdropURL: vm.backdropURLs.first ?? identification?.backdropURL
-            ) {
-                Pill(text: "Ripping", color: FrostTheme.frostCyan, systemImage: "opticaldisc")
-            } accessory: {
-                EmptyView()
-            }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 30) {
+                RipHero()
 
-            VStack(alignment: .leading, spacing: 8) {
-                ProgressView(value: vm.overallProgress)
-                    .progressViewStyle(.linear)
-                    .animation(.smooth, value: vm.overallProgress)
-                HStack {
-                    Text("\(Int(vm.overallProgress * 100))%")
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                    if let seconds = vm.ripSecondsLeft {
-                        Text(TimeLeft.text(seconds))
-                            .monospacedDigit()
-                    }
-                    Spacer()
-                    if !vm.ripMessage.isEmpty {
-                        Text(vm.ripMessage).lineLimit(1).truncationMode(.middle)
-                    }
+                if let active {
+                    NowRippingCard(job: active)
+                        .id(active.id)
+                        .transition(.opacity)
                 }
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 12)
 
-            List {
-                Section("Queue") {
-                    ForEach(vm.jobs) { jobRow($0) }
+                if vm.jobs.count > 1 { discStrip }
+
+                if let guests = active.flatMap(vm.episode)?.guestStars, !guests.isEmpty {
+                    CastStrip(title: "Guest Stars in This Episode", cast: guests)
                 }
-                if let overview = vm.mediaDetails?.overview {
-                    Section("About") {
-                        Text(overview)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                if let cast = vm.mediaDetails?.cast, !cast.isEmpty {
+                    CastStrip(title: "Cast", cast: cast)
                 }
+                if vm.identification?.isTV == true, let overview = vm.mediaDetails?.overview {
+                    about(overview)
+                }
+
+                RipMessage()
             }
-            .listStyle(.inset)
-            .scrollContentBackground(.hidden)
-            .animation(.smooth, value: vm.jobs.map(\.status))
+            .padding(.bottom, 24)
+            .animation(.smooth, value: active?.id)
         }
+        .ignoresSafeArea(edges: .top)
+        .toolbarBackground(.hidden, for: .windowToolbar)
         .sheet(item: $renumbering) { job in
             RenumberEpisodeSheet(name: job.jobLabel, code: job.episode) { season, episode in
                 try vm.renumber(job, season: season, episode: episode)
@@ -75,51 +55,47 @@ struct RipProgressView: View {
     }
 }
 
+private struct RipMessage: View {
+
+    @Environment(RipFlowCoordinator.self) private var vm
+
+    var body: some View {
+        Text(vm.ripMessage.isEmpty ? " " : vm.ripMessage)
+            .font(.caption.monospaced())
+            .foregroundStyle(.tertiary)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .padding(.horizontal, 28)
+    }
+}
+
 // MARK: - Private
 
 private extension RipProgressView {
-    func jobRow(_ job: RipQueueJob) -> some View {
-        HStack(spacing: 12) {
-            statusIcon(job.status)
-                .frame(width: 20)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(job.episode ?? job.jobLabel).font(.body.weight(.semibold))
-                if job.status == .error, let message = job.errorMessage {
-                    Text(message).font(.callout).foregroundStyle(.red).lineLimit(2)
-                } else {
-                    Text(URL(fileURLWithPath: job.outputPath).lastPathComponent)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+    var discStrip: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            RipSectionTitle("On This Disc")
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 16) {
+                    ForEach(vm.jobs) { job in
+                        RipJobCard(job: job) { renumbering = job }
+                    }
                 }
+                .padding(.horizontal, 28)
             }
-            Spacer()
-            if job.status == .ripping {
-                ProgressView(value: Double(vm.ripProgress), total: 100)
-                    .frame(width: 120)
-                Text("\(vm.ripProgress)%")
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .frame(width: 40, alignment: .trailing)
-            } else if job.status == .pending, EpisodeCode.parse(job.episode ?? "") != nil {
-                Button("Change season and episode") { renumbering = job }
-                    .buttonStyle(.borderless)
-                    .font(.caption)
-                    .foregroundStyle(FrostTheme.frostCyan)
-            }
+            .scrollIndicators(.never)
         }
-        .padding(.vertical, 3)
     }
 
-    @ViewBuilder
-    func statusIcon(_ status: RipQueueJob.Status) -> some View {
-        switch status {
-        case .pending: Image(systemName: "clock").foregroundStyle(.tertiary)
-        case .ripping: Image(systemName: "opticaldisc").foregroundStyle(FrostTheme.frostCyan).symbolEffect(.pulse, options: .repeating)
-        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-        case .error: Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
-        case .cancelled: Image(systemName: "slash.circle").foregroundStyle(.secondary)
+    func about(_ overview: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            RipSectionTitle("About the Show")
+            Text(overview)
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 720, alignment: .leading)
+                .padding(.horizontal, 28)
         }
     }
 }

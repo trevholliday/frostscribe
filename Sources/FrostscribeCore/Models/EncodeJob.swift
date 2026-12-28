@@ -1,6 +1,6 @@
 import Foundation
 
-public struct EncodeJob: Codable, Identifiable, Sendable {
+public struct EncodeJob: Codable, Equatable, Identifiable, Sendable {
     public enum Status: String, Codable, Sendable {
         case pending
         case encoding

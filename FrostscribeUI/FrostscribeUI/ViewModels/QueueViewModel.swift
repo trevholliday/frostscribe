@@ -10,6 +10,8 @@ final class QueueViewModel {
 
     private let queueManager: any QueueManaging
     private var pollTask: Task<Void, Never>?
+    private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var refreshAgain = false
 
     init(queueManager: any QueueManaging) {
         self.queueManager = queueManager
@@ -31,8 +33,19 @@ final class QueueViewModel {
         pollTask = nil
     }
 
+    /// Reads in the background. The file holds every past job and changes with each bit of encode progress.
     func refresh() {
-        jobs = (try? queueManager.read()) ?? []
+        refreshAgain = refreshTask != nil
+        guard refreshTask == nil else { return }
+        let manager = queueManager
+        refreshTask = Task {
+            repeat {
+                refreshAgain = false
+                let latest = await Task.detached { (try? manager.read()) ?? [] }.value
+                if latest != jobs { jobs = latest }
+            } while refreshAgain
+            refreshTask = nil
+        }
     }
 
     func remove(_ job: EncodeJob) {

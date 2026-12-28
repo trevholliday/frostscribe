@@ -1,3 +1,5 @@
+import Foundation
+
 public struct MediaDetails: Sendable {
     public var tagline: String?
     public var overview: String?
@@ -6,10 +8,25 @@ public struct MediaDetails: Sendable {
     public var releaseDate: String?   // e.g. "05/16/2013 (US)"
     public var certification: String? // e.g. "PG-13"
     public var crew: [CrewMember]
+    public var cast: [CastMember]
+    public var year: String?
+    public var posterURL: URL?
 
     public struct CrewMember: Sendable {
         public var name: String
         public var job: String
+    }
+
+    public struct CastMember: Equatable, Sendable {
+        public var name: String
+        public var character: String
+        public var photoURL: URL?
+
+        public init(name: String, character: String, photoURL: URL? = nil) {
+            self.name = name
+            self.character = character
+            self.photoURL = photoURL
+        }
     }
 
     public var runtimeFormatted: String? {
@@ -27,7 +44,10 @@ public struct MediaDetails: Sendable {
         genres: [String] = [],
         releaseDate: String? = nil,
         certification: String? = nil,
-        crew: [CrewMember] = []
+        crew: [CrewMember] = [],
+        cast: [CastMember] = [],
+        year: String? = nil,
+        posterURL: URL? = nil
     ) {
         self.tagline = tagline
         self.overview = overview
@@ -36,5 +56,8 @@ public struct MediaDetails: Sendable {
         self.releaseDate = releaseDate
         self.certification = certification
         self.crew = crew
+        self.cast = cast
+        self.year = year
+        self.posterURL = posterURL
     }
 }

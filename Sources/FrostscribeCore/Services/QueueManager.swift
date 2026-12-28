@@ -9,6 +9,7 @@ public final class QueueManager: QueueManaging, @unchecked Sendable {
 
     private let lock = NSLock()
     private let fileURL: URL
+    private var cache = FileCache<[EncodeJob]>()
 
     public init(appSupportURL: URL) {
         self.fileURL = appSupportURL.appending(path: "queue.json")
@@ -105,13 +106,13 @@ public final class QueueManager: QueueManaging, @unchecked Sendable {
         guard FileManager.default.fileExists(atPath: fileURL.path) else {
             return []
         }
-        let data = try Data(contentsOf: fileURL)
-        return try JSONDecoder.frostscribe.decode(QueueFile.self, from: data).jobs
+        return try cache.read(fileURL) { try JSONDecoder.frostscribe.decode(QueueFile.self, from: $0).jobs }
     }
 
     private func _write(_ jobs: [EncodeJob]) throws {
         let file = QueueFile(jobs: jobs)
         let data = try JSONEncoder.frostscribe.encode(file)
+        cache.clear()
         try data.writeAtomically(to: fileURL)
     }
 }

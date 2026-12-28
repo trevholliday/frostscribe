@@ -45,6 +45,10 @@
 		FA03C3D4E5F6A7B8C9D0E1F2 /* RipIdleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA03C3D4E5F6A7B8C9D0E1F1 /* RipIdleView.swift */; };
 		FA04C3D4E5F6A7B8C9D0E1F2 /* RipScanningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA04C3D4E5F6A7B8C9D0E1F1 /* RipScanningView.swift */; };
 		FA12C3D4E5F6A7B8C9D0E1F2 /* RipCompleteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA12C3D4E5F6A7B8C9D0E1F1 /* RipCompleteView.swift */; };
+		FA20C3D4E5F6A7B8C9D0E1F2 /* RipHero.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA20C3D4E5F6A7B8C9D0E1F1 /* RipHero.swift */; };
+		FA23C3D4E5F6A7B8C9D0E1F2 /* SpinningDisc.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA23C3D4E5F6A7B8C9D0E1F1 /* SpinningDisc.swift */; };
+		FA21C3D4E5F6A7B8C9D0E1F2 /* RipEpisodeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA21C3D4E5F6A7B8C9D0E1F1 /* RipEpisodeViews.swift */; };
+		FA22C3D4E5F6A7B8C9D0E1F2 /* CastStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA22C3D4E5F6A7B8C9D0E1F1 /* CastStrip.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -71,6 +75,10 @@
 		FA03C3D4E5F6A7B8C9D0E1F1 /* RipIdleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RipIdleView.swift; sourceTree = "<group>"; };
 		FA04C3D4E5F6A7B8C9D0E1F1 /* RipScanningView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RipScanningView.swift; sourceTree = "<group>"; };
 		FA12C3D4E5F6A7B8C9D0E1F1 /* RipCompleteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RipCompleteView.swift; sourceTree = "<group>"; };
+		FA20C3D4E5F6A7B8C9D0E1F1 /* RipHero.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RipHero.swift; sourceTree = "<group>"; };
+		FA23C3D4E5F6A7B8C9D0E1F1 /* SpinningDisc.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinningDisc.swift; sourceTree = "<group>"; };
+		FA21C3D4E5F6A7B8C9D0E1F1 /* RipEpisodeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RipEpisodeViews.swift; sourceTree = "<group>"; };
+		FA22C3D4E5F6A7B8C9D0E1F1 /* CastStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastStrip.swift; sourceTree = "<group>"; };
 		H3B2C3D4E5F6A7B8C9D0E1F1 /* DiskArbitration.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = DiskArbitration.framework; path = System/Library/Frameworks/DiskArbitration.framework; sourceTree = SDKROOT; };
 		C1B2C3D4E5F6A7B8C9D0E1F5 /* FrostTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrostTheme.swift; sourceTree = "<group>"; };
 		C1B2C3D4E5F6A7B8C9D0E1F6 /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarView.swift; sourceTree = "<group>"; };
@@ -226,6 +234,10 @@
 				FA03C3D4E5F6A7B8C9D0E1F1 /* RipIdleView.swift */,
 				FA04C3D4E5F6A7B8C9D0E1F1 /* RipScanningView.swift */,
 				FA12C3D4E5F6A7B8C9D0E1F1 /* RipCompleteView.swift */,
+				FA20C3D4E5F6A7B8C9D0E1F1 /* RipHero.swift */,
+				FA23C3D4E5F6A7B8C9D0E1F1 /* SpinningDisc.swift */,
+				FA21C3D4E5F6A7B8C9D0E1F1 /* RipEpisodeViews.swift */,
+				FA22C3D4E5F6A7B8C9D0E1F1 /* CastStrip.swift */,
 			);
 			path = Rip;
 			sourceTree = "<group>";
@@ -347,6 +359,10 @@
 				FA03C3D4E5F6A7B8C9D0E1F2 /* RipIdleView.swift in Sources */,
 				FA04C3D4E5F6A7B8C9D0E1F2 /* RipScanningView.swift in Sources */,
 				FA12C3D4E5F6A7B8C9D0E1F2 /* RipCompleteView.swift in Sources */,
+				FA20C3D4E5F6A7B8C9D0E1F2 /* RipHero.swift in Sources */,
+				FA23C3D4E5F6A7B8C9D0E1F2 /* SpinningDisc.swift in Sources */,
+				FA21C3D4E5F6A7B8C9D0E1F2 /* RipEpisodeViews.swift in Sources */,
+				FA22C3D4E5F6A7B8C9D0E1F2 /* CastStrip.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
